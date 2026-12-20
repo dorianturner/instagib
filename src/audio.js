@@ -1,12 +1,21 @@
 const get=id=>document.getElementById(id),buf={},songs=['you','gravity','white'],titles=['Oppidan / You and I','Oppidan / Gravity','Disclosure / White Noise']
-let duck,timer,ac,out,killBus,deathBus,muted=false,index=0
+let duck,timer,ac,out,killBus,deathBus,muted=false,index=-1
 const track=new Audio()
 const source=k=>window.musicURLs[k]
 function select(i){index=i;track.src=source(songs[i]);get('song').textContent=titles[i]+'    ⏭';if(document.pointerLockElement)track.play()}
-if(window.musicURLs.you)select(0)
+const bag=[]
+function nextSong(){
+ if(!bag.length)bag.push(...songs.keys())
+ // Equal odds among remaining tracks. Exclude the last track on refill.
+ const skip=bag.length>1?bag.indexOf(index):-1
+ let slot=Math.floor(Math.random()*(bag.length-Number(skip>=0)))
+ if(skip>=0&&slot>=skip)slot++
+ select(bag.splice(slot,1)[0])
+}
+if(window.musicURLs.you)nextSong()
 else {get('song').hidden=true;get('music').parentElement.hidden=true}
-track.onended=()=>select((index+1)%songs.length)
-get('song').onclick=()=>window.musicURLs.you&&select((index+1)%songs.length)
+track.onended=nextSong
+get('song').onclick=()=>window.musicURLs.you&&nextSong()
 function levels(){track.volume=muted?0:get('music').value*.006;if(out)for(const bus of [out,killBus,deathBus])bus.gain.value=get('fx').value*.014}
 get('music').oninput=get('fx').oninput=levels
 export function toggle(){muted=!muted;levels()}
