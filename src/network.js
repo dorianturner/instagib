@@ -69,7 +69,7 @@ export function network(onEvent){
  const old=ws;ws=null;old?.close()
  resetBuffer();net.ballot=false;net.live=false;net.status='';net.seeking=false
  }
- function connect(preferred,mode='duel',carry=null){
+ function connect(preferred,mode='duel',carry=null,room=null){
  if(!carry){close();net.seeking=true}
  else{
  clearTimeout(timer);clearInterval(pingTimer)
@@ -84,10 +84,11 @@ export function network(onEvent){
  if(transfer&&now()<transfer.until){
  clearTimeout(timer);clearInterval(pingTimer)
  ws=null;socket?.close()
- retry=setTimeout(()=>connect(preferred,mode,transfer),150+Math.random()*150)
+ retry=setTimeout(()=>connect(preferred,mode,transfer,room),150+Math.random()*150)
  return
  }
  if(net.ballot){close();onEvent({op:'departed'});return}
+ if(room){close();onEvent({op:'cancelled'});return}
  const live=net.live
  close();net.seeking=true;net.status='Retrying'
  if(live)onEvent({op:'left'})
@@ -122,13 +123,13 @@ export function network(onEvent){
  if(ms<best){best=ms;offset=m.t+ms/2-time}
  if(first){
  if(transfer)send({op:'resume',id:net.id,state:transfer.state})
- else{clearTimeout(timer);send({op:'join',version:5,map:preferred,mode})}
+ else{clearTimeout(timer);send(room||{op:'join',version:5,map:preferred,mode})}
  }
  return
  }
  if(Number.isFinite(m.until))m.until-=offset
  if(m.op==='transfer'&&net.live&&!transfer){
- connect(preferred,mode,{state:m,pending:[],until:time+8000})
+ connect(preferred,mode,{state:m,pending:[],until:time+8000},room)
  return
  }
  if(m.op==='resumed'&&transfer){
@@ -138,6 +139,7 @@ export function network(onEvent){
  for(const msg of pending)send(msg)
  return
  }
+ if(m.op==='invalid'||m.op==='cancelled'){close();onEvent(m);return}
  if(m.op==='queue'){net.status='Searching';return}
  if(m.op==='match'){
  net.seeking=false;net.ballot=false;net.live=true;net.status=m.mode==='deathmatch'?'Deathmatch':'Duel';net.id=m.id;net.start=m.start;epoch=m.start-offset;next=0;resetBuffer()

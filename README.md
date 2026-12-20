@@ -32,9 +32,9 @@
 
 A full-speed run covers 16.275 units per second. A straight upward rocket jump reaches about 21 units. Boost recharges in 0.72 seconds. Air steering responds immediately. Full reversals take about 0.47 seconds in the air and 0.29 seconds on the ground. Steer across your momentum to bend a jump, or release movement to brake. A rocket jump gives you partial steering for the first 115 ms.
 
-Every confirmed kill triggers a crossbow toss during reload. Press **F** to cycle through seven crossbow flourishes. A shot cancels the animation. Medals arrive one at a time below the clock and scroll left. Each has its own sound cue. An airborne headshot against a flying opponent earns Headshot, Dogfight and Midair. The results screen shows your collection and counts for that match. **Kingslayer** breaks a streak of five or more.
+Every confirmed kill triggers a crossbow toss during reload. Press **F** to cycle through four full 360° spins. A shot cancels the animation. Medals arrive one at a time below the clock and scroll left. Each has its own sound cue. An airborne headshot against a flying opponent earns Headshot, Dogfight and Midair. The results screen shows your collection and counts for that match. **Kingslayer** breaks a streak of five or more.
 
-Music continues through menus and rematches. If autoplay is blocked, click or press a key to start it.
+The main and Escape menus share a player with playback controls, shuffle history, seeking, volume and mute. Music continues through menus and rematches. If autoplay is blocked, click or press a key to start it.
 
 Streak effects, medals and flourishes are cosmetic. They change neither fire rate nor damage. The client reduces particles and secondary debris under sustained frame pressure.
 
@@ -47,7 +47,9 @@ Streak effects, medals and flourishes are cosmetic. They change neither fire rat
 
 Vote between the three other arenas on the results screen. The most votes win. A split picks randomly between the tied maps. Online voting lasts up to 16 seconds. Once both players vote, the remaining time drops to three seconds or less. You can change your vote until the countdown ends. With no votes, all three alternatives are eligible. Both players choose **Play next** to continue together. In practice your choice decides immediately.
 
-**Find match** offers Duel, Deathmatch or Any mode. Searching starts a warm-up against adaptive Maw on a uniformly random arena. The first duel uses one of the two warm-up maps, chosen at random if they differ. Bot practice keeps its own map selection. When a human joins, the score resets and a fresh match begins. The queue pairs the oldest compatible players. Two Any mode players get a random mode. Rematches keep the same rules. There are no private rooms.
+**Find match** offers Duel, Deathmatch or Any mode. Searching starts a warm-up against adaptive Maw on a uniformly random arena. The first duel uses one of the two warm-up maps, chosen at random if they differ. Bot practice keeps its own map selection. When a human joins, the score resets and a fresh match begins. The queue pairs the oldest compatible players. Two Any mode players get a random mode. Rematches keep the same rules.
+
+**Host** creates a private 1v1 Duel or Deathmatch on a random map. Click the six-character code to copy it. Your rival selects **Join** and enters the code. Both players click **Enter match** to begin. A code is consumed when the rival joins. Leaving the lobby closes it.
 
 **Play with bots** lets you choose a mode and an arena by screenshot. Duel pits you against Maw. Deathmatch is a free-for-all against four bots. After each elimination involving you, the game adjusts reaction time, tracking, aim error and movement, targeting roughly four bot kills per five player kills. The estimate carries across rematches and resets on reload. Human duels never affect it.
 

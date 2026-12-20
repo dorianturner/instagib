@@ -124,11 +124,46 @@ article:has(#setup:not([hidden])) h1{font-size:10vh;margin-bottom:2vh}
 #rematch:disabled{opacity:.36;cursor:default}
 #rematch,#return{padding:.36em 0;margin:.3em auto}
 #search,#setup{max-height:78vh;overflow:auto}
+#player{position:absolute;bottom:3.5vh;right:2.5vw;width:clamp(296px,25vw,408px);padding:14px 20px 12px;background:linear-gradient(115deg,#211316f5,#0b080ef2);border:1px solid #986639;box-shadow:inset 0 0 0 3px #130c0c,inset 0 0 0 4px #97643c44,0 8px 24px #08030888}
+#player:before,#player:after{content:'';position:absolute;left:50%;top:-4px;width:6px;height:6px;transform:rotate(45deg);background:#ce9148;border:1px solid #ffe3a1}
+#player:after{top:auto;bottom:-4px}
+#artist{color:#d9a468;font:12px Georgia;letter-spacing:.15em;text-transform:uppercase}
+#player #song{font-size:clamp(21px,1.65vw,28px);line-height:1.3;color:#fff0c9;letter-spacing:.015em}
+.timeline,.transport{display:flex;align-items:center;gap:9px}
+.timeline{font:12px Georgia;color:#e5c396;margin:5px 0}
+#player input{border:0;height:22px;background:linear-gradient(90deg,#ffce84 var(--fill),#664330 var(--fill)) center/100% 3px no-repeat;min-width:0}
+#player input::-webkit-slider-thumb{width:10px;height:10px;border:1px solid #cd8239}
+#player button{width:32px;height:32px;padding:5px;margin:0;flex:none}
+#player svg{width:100%;height:100%;fill:currentColor}
+#player #playTrack{width:36px;height:36px;border:1px solid #b07e45;border-radius:50%;color:#ffdb9c;background:#50241b;padding:7px}
+#player button:hover{color:#fff;filter:drop-shadow(0 0 5px #e98e45)}
+#player #muteTrack{margin-left:auto}
+#player #volume{width:31%}
+#player.playing .playIcon,#player:not(.playing) .pauseIcon,#muteTrack[aria-pressed=true] .waves,#muteTrack[aria-pressed=false] .cross{display:none}
+#privateActions{display:flex;width:68%;margin:auto;align-items:center}
+#privateActions:before{content:'◆';order:1;color:#c09258;font-size:10px}
+#join{order:2}
+#privateActions button{padding:.25em}
+nav:has(#find[hidden]) #privateActions,article:has(#privatePanel:not([hidden])) nav{display:none}
+#privatePanel{background:#10090de8;border-block:1px solid #99643a;padding:1vw}
+#hostModes button{margin:1vh auto}
+#roomKey,#copyCode{font:26px Georgia;text-transform:uppercase;text-align:center;letter-spacing:.16em;color:#ffe4ad;background:#140a09;border:1px solid #a26939;padding:10px;width:90%;margin:auto}
+#roomStatus{display:block;color:#ecc88e;margin:8px auto}
+@media(max-width:920px){#player{padding:10px 14px;width:280px}main:has(article>div:not([hidden])) #player{display:none}}
+@media(max-width:560px){#player{bottom:10px;right:10px;width:min(94vw,280px)}main{align-items:flex-start}}
 </style><body><canvas id=screen></canvas><div id=edges></div><canvas id=hud></canvas>
 <div id=messages><div id=feed aria-live=polite></div><input hidden id=chat placeholder="Duel chat" maxlength=140 autocomplete=off aria-label="Duel chat"></div>
 <main><article><h1>BOLT</h1>
 <svg viewBox="0 0 400 50" fill="none" stroke="#f2b971"><path d="M0 24H152L188 16L200 4L212 16L248 24H400M104 29H161L192 25L200 48L208 25L239 29H296M170 13L200 24L230 13M200 4V48"/><path d="M200 13L206 23L200 36L194 23Z" fill="#f05320"/></svg>
-<nav><b id=tag></b><button id=find>Find match</button><button id=start>Play with bots</button><button id=settings>Settings</button><button id=controls>Controls</button><button id=home hidden>Main menu</button><small id=note></small></nav>
+<nav><b id=tag></b><button id=find>Find match</button><div id=privateActions><button id=host>Host</button><button id=join>Join</button></div><button id=start>Play with bots</button><button id=settings>Settings</button><button id=controls>Controls</button><button id=home hidden>Main menu</button><small id=note></small></nav>
+<div id=privatePanel hidden>
+<div id=hostModes></div>
+<form id=joinForm hidden><input id=roomKey aria-label="Room code" placeholder="Room code" autocomplete=off maxlength=6 required><button>Join</button></form>
+<button id=copyCode hidden title="Copy code"></button>
+<small id=roomStatus role=status></small>
+<button id=enterRoom hidden>Enter match</button>
+<button id=cancelRoom>Back</button>
+</div>
 <div id=search hidden>
 <button data-mode=any>Any mode</button>
 <div id=queues></div>
@@ -137,7 +172,7 @@ article:has(#setup:not([hidden])) h1{font-size:10vh;margin-bottom:2vh}
 <div id=modePicker role=group aria-label="Mode"></div>
 <div id=mapPicker role=group aria-label="Arena"></div><button id=fight>Start match</button><button id=cancelBot>Back</button></div>
 <div id=options hidden><section id=guide><kbd>W A S D</kbd>Move<kbd>Space</kbd>Jump / Respawn<kbd>Right click</kbd>Rocket jump<kbd>Left Shift</kbd>Zoom<kbd>Left click</kbd>Fire / Respawn<kbd>R / Esc</kbd>Bot restart / Menu<kbd>M / N</kbd>Mute / Next track<kbd>F</kbd>Flourish<kbd>Enter</kbd>Duel chat</section>
-<div id=sliders><div id=steps><button value=1 aria-pressed=true>1%</button><button value=5>5%</button><button value=10>10%</button></div><div class=setting>Sensitivity<input id=sense type=range min=2 max=30 value=16></div><div class=setting>Effects<input id=fx type=range min=0 max=100 value=70></div><div class=setting>Music<input id=music type=range min=0 max=100 value=36></div><div class=setting>Resolution<input id=res type=range min=50 max=100 value=80 step=5></div><button id=song></button><button id=customize>Crosshair</button></div>
+<div id=sliders><div id=steps><button value=1 aria-pressed=true>1%</button><button value=5>5%</button><button value=10>10%</button></div><div class=setting>Sensitivity<input id=sense type=range min=2 max=30 value=16></div><div class=setting>Effects<input id=fx type=range min=0 max=100 value=70></div><div class=setting>Music<input id=music type=range min=0 max=100 value=36></div><div class=setting>Resolution<input id=res type=range min=50 max=100 value=80 step=5></div><button id=customize>Crosshair</button></div>
 <section id=sight hidden>
 <canvas id=aimPreview width=600 height=164></canvas>
 <label>Shape<select id=shape><option>Ring</option><option>Dot</option><option>Cross</option><option>Ring + dot</option></select></label>
@@ -147,7 +182,17 @@ article:has(#setup:not([hidden])) h1{font-size:10vh;margin-bottom:2vh}
 <label>Outline<input id=outline type=checkbox checked></label>
 <button id=resetSight>Reset</button>
 </section>
-<button id=back>Back</button></div></article></main>
+<button id=back>Back</button></div></article>
+<aside id=player aria-label="Music player">
+<div id=artist></div><div id=song aria-live=polite></div>
+<div class=timeline><time id=elapsed>0:00</time><input id=seek type=range min=0 step=any value=0 aria-label="Song progress"><time id=length>0:00</time></div>
+<div class=transport>
+<button id=previousTrack aria-label="Previous track"><svg viewBox="0 0 24 24"><path d="M4 4h3v16H4zm16 0L8 12l12 8z"/></svg></button>
+<button id=playTrack aria-label="Play"><svg viewBox="0 0 24 24"><path class=playIcon d="M6 3v18l15-9z"/><path class=pauseIcon d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button>
+<button id=nextTrack aria-label="Next track"><svg viewBox="0 0 24 24"><path d="M17 4h3v16h-3zM4 4l12 8-12 8z"/></svg></button>
+<button id=muteTrack aria-label="Mute music"><svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2z"/><g fill="none" stroke="currentColor" stroke-width="2"><path class=waves d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path class=cross d="M15 9l7 7m0-7-7 7"/></g></svg></button>
+<input id=volume type=range min=0 max=100 aria-label="Music volume">
+</div></aside></main>
 <div id=results><div><div id=outcome></div>
 <svg viewBox="0 0 400 50" fill="none" stroke="currentColor"><path d="M0 25H156L200 9L244 25H400M86 30H170L200 42L230 30H314M200 0V50"/><path fill="currentColor" d="M200 12L208 25L200 38L192 25Z"/></svg>
 <div id=score></div><div id=accuracy></div><div id=collection aria-label="Medals"></div><div id=voteTitle></div><div id=ballot></div><button disabled id=rematch>Play next</button><button id=return>Main menu</button></div></div>

@@ -102,7 +102,7 @@ export function crossbow(){
  const pin=box(g,gold,0,.106,.374,.105,.052,.046)
  const tipPos=V(),nock=V()
  return {g,bolt,strings,update(cd,kick,bob,side,speed,turn,style,level,age,perfect,low){
- // Dip, release, spin about the weapon’s own lateral axis, then absorb the catch.
+ // Dip, release, spin once about the selected axis, then absorb the catch.
  let t=clamp(.54-cd,0,.54),draw=T.MathUtils.smoothstep(t,.075,.445)
  let slide=T.MathUtils.smoothstep(t,.26,.515)
  let vibration=Math.exp(-t*19)*sin(145*t)
@@ -117,36 +117,27 @@ export function crossbow(){
  const reach=1-(1-lift)**4
  g.position.set(.184+side*.014+.72*reach,-.342+bob-.04*speed+.67*lift-.48*(reach-lift)-.055*dip-.14*settle,-1.008+kick*.095-.08*speed-.55*lift)
  g.rotation.set(.073+kick*.112-.08*speed,.168+.65*lift,-.063-side*.045-.105*sin(draw*pi)-.19*lift)
- const split=style===6?lift*lift:0
- const strike=style===4?Math.sin(4*pi*u)*lift:0
  if(style===0){g.rotateX(spin);g.position.x+=.12*reach}
- if(style===1){g.rotateZ(spin);g.rotation.y+=.41*lift}
- if(style===2){g.position.y-=.31*lift;g.rotation.z+=.82*lift;g.rotation.y-=1.08*lift}
- if(style===3){g.rotateZ(spin);g.rotateX(-spin)}
- if(style===4){g.position.y-=.79*lift+.097*strike;g.position.x-=.31*reach;g.rotation.x+=.45*strike;g.rotation.y-=.87*lift}
- if(style===5){g.rotateY(spin);g.rotation.z-=1.12*lift;g.position.y-=.32*lift}
- if(style===6){g.position.y-=.34*lift;g.rotateY(.74*lift)}
- // Stagger the return of the stock, limbs, latch and bolt.
- fixed.position.y=-.16*split;fixed.rotation.x=.25*split
- sigils.position.y=.14*split
- pin.position.x=-.23*split
- time.value=age;mode.value=level
- heat.value=Math.max(level>=3?.48:0,style===4||style===5||style===2?lift:0,kick*.76)
+ else if(style===1)g.rotateZ(spin)
+ else if(style===3)g.rotateX(-spin)
+ else g.rotateY(spin)
+ time.value=age
+ heat.value=Math.max(level>=3?.48:0,style===5?lift:0,kick*.76)
  mode.value=style===5&&lift>.1?-1:level
  motes.visible=heat.value>.01&&!low
- crest.visible=level>=15||style===2&&lift>.2
+ crest.visible=level>=15
  runeMat.color.setHex(level>=10?0xfff5ca:level>=5?0xff253a:level>=2?0xff6630:0xffce80)
  runeMat.color.multiplyScalar(.05+.25*draw+(cd<=0?.86:0)+lift*.81)
  flash.material.color.setHex(perfect?0xffffff:level>=5?0xff301c:0xffae50)
- flash.material.opacity=kick**3*(perfect?1.55:.84)+Math.abs(strike)*.53;key.intensity=2.18+kick**3*6
- bolt.visible=t>.26;bolt.position.set(.095*(1-slide),.117*(1-slide)+.35*split,.19*(1-slide)+.2*split)
+ flash.material.opacity=kick**3*(perfect?1.55:.84);key.intensity=2.18+kick**3*6
+ bolt.visible=t>.26;bolt.position.set(.095*(1-slide),.117*(1-slide),.19*(1-slide))
  bolt.rotation.z=(1-slide)*.85
  pin.position.y=.077+.032*T.MathUtils.smoothstep(t,.423,.49)
  pin.rotation.x=.72*(1-draw)
  nock.set(0,.122+.035*vibration,-.4+.74*draw+.09*vibration)
  for(const {arm,k} of arms){
  arm.rotation.y=k*flex
- arm.position.set(.44*sin(k*flex)+k*.25*split,.085*split,.44*(cos(flex)-1)-.19*split)
+ arm.position.set(.44*sin(k*flex),0,.44*(cos(flex)-1))
  }
  for(let {m,tip,arm} of strings){
  tipPos.copy(tip).applyQuaternion(arm.quaternion).add(arm.position)

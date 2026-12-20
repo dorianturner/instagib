@@ -88,8 +88,7 @@ function nearestBot(){
  }
  return closest
 }
-const manualToss=.78,killToss=.52,killStyles=[0,1,5,3]
-let tossDuration=manualToss
+const tossDuration=.78,spins=[0,1,3,5]
 let styleId=0,manual=0,lowFX=false,perfect=false,revenge=false,heads=0,chain=0
 let lastDust=-10,zoomAt=-10,nearAt=-10,nearSide=0,lastKill=-10,flourish=0,airUntil=0,airShot=0,shotSeq=0,predicted=0
 let online=false,duel=false,spawnPending=false,notice='',noticeUntil=0
@@ -244,10 +243,27 @@ function enterDuel(pos,id){
  spawnPending=false
  }
 }
+let privateMatch=false
 function networkEvent(m){
+ if(m.op==='hosted'){
+ $('copyCode').textContent=m.code;$('copyCode').hidden=false
+ $('roomStatus').textContent='Waiting for rival'
+ return
+ }
+ if(m.op==='paired'){
+ mode=m.mode;loadMap(m.map);reset()
+ $('copyCode').hidden=true;$('enterRoom').hidden=false
+ $('roomStatus').textContent=modeName(mode)+' · '+arenas[m.map].name
+ return
+ }
+ if(m.op==='cancelled'||m.op==='invalid'){
+ leaveRoom(m.op==='invalid'?'Code unavailable':'Room closed')
+ return
+ }
  if(m.op==='ballot'){paintVote(m.votes);countdown(m.until);return}
  if(m.op==='winner'){setWinner(m.map,m.votes);return}
  if(m.op==='departed'){
+ if(privateMatch){leaveRoom('Room closed');return}
  if(done||victory){setWinner(chosen??myVote??active,[])}
  else if(online&&running)net.connect(active,searchMode)
  return
@@ -376,8 +392,8 @@ function kill(a,victim,d,point,played=false,air=false,facts=null){
  release(centre);remnant(centre,age)
  const info=facts||snapshot(d,point.distanceTo(cam.position),victim)
  // Start only after a confirmed kill, including ordinary body hits.
- styleId=killStyles[(me.kills-1)%killStyles.length]
- flourish=tossDuration=killToss
+ styleId=spins[(me.kills-1)%spins.length]
+ flourish=tossDuration
  lastKill=age
  head=victim.headHit;heads=head?heads+1:0;chain++
  awards=medals({...info,head,heads,low:victim.lowHit,chain,streak:streak+1})
@@ -462,6 +478,7 @@ function bot(a,dt){
 }
 const wish=V(),boostDir=V(),marker=V()
 function tick(dt){
+ if(privateMatch&&!duel)return
  if(restart>0){restart-=dt;veil=1-restart/.15;if(restart<=0){reset();veil=1}return}
  flourish=Math.max(0,flourish-dt);settleBolts(dt)
  fadeLights(dt);land=Math.max(0,land-dt)
@@ -564,9 +581,9 @@ function render(){
  bow.update(me.cd,kick,Math.sin(walk*1.6)*.006-.03*Math.sin(land*14.28),side,clamp(me.v.length()/30,0,1),1-flourish/tossDuration,styleId,streak,age,perfect,lowFX)
  gl.info.reset();gl.clear();gl.render(scene,cam)
  // While scoped, let the toss rise into the right edge and fall out again.
- const scopedToss=flourish>0&&tossDuration===killToss
+ const scopedToss=flourish>0
  if((zoom<.999||scopedToss)&&(!me.dead||me.dead>respawnDelay-.25)){
- const lift=scopedToss?Math.sin(pi*flourish/killToss)**2:0
+ const lift=scopedToss?Math.sin(pi*flourish/tossDuration)**2:0
  bow.g.position.y-=zoom*(.93-.57*lift)+(me.dead?(respawnDelay-me.dead)*3:0)
  gl.clearDepth();gl.render(hand,eye)}
  draw()
@@ -582,7 +599,7 @@ function draw(preview=false){
   c.textAlign='center';board()
  if(online){
  c.font='19px BoltDigits,Georgia';c.fillStyle='#ffe5ab'
- c.fillText(duel?(modeName(mode)+'   '+net.rtt+' ms'):net.status+'   ·   Warm-up',x-116,38-y)
+ c.fillText(duel?(modeName(mode)+'   '+net.rtt+' ms'):privateMatch?'Waiting for rival':net.status+'   ·   Warm-up',x-116,38-y)
  if(duel&&net.elapsed()<0||!duel&&notice&&age<noticeUntil){
  c.font='32px BoltDigits,Georgia'
  c.fillText(duel?'Match found':notice,0,-y*.31)
@@ -768,7 +785,7 @@ $('controls').onclick=()=>panel(true)
 $('settings').onclick=()=>panel(false)
 $('back').onclick=()=>{if(!$('sight').hidden)panel(false);else $('options').hidden=true}
 $('res').onchange=()=>{quality=+$('res').value/100;resize()}
-$('home').onclick=()=>{setupPending=true;net.close();online=duel=false;names[1]='Maw';notice='';reset();$('home').hidden=true;$('find').hidden=false;play.textContent='Play with bots';$('options').hidden=true;render()}
+$('home').onclick=()=>{privateMatch=false;$('privatePanel').hidden=true;setupPending=true;net.close();online=duel=false;names[1]='Maw';notice='';reset();$('home').hidden=true;$('find').hidden=false;play.textContent='Play with bots';$('options').hidden=true;render()}
 function showResults(on){
  $('results').classList.toggle('show',on)
  menu.classList.toggle('away',on)
@@ -798,6 +815,43 @@ $('cancelBot').onclick=()=>$('setup').hidden=true
 $('fight').onclick=()=>{
  $('setup').hidden=true;setupPending=false;online=false;mode=practiceMode;loadMap(practice);reset();play.click()
 }
+function leaveRoom(message=''){
+ if(document.pointerLockElement===hud)document.exitPointerLock()
+ if(running)pause()
+ clearInterval(voteClock);showResults(false);$('home').click()
+ $('note').textContent=message
+}
+function roomMenu(host){
+ $('privatePanel').hidden=false;$('hostModes').hidden=!host;$('joinForm').hidden=host
+ $('copyCode').hidden=$('enterRoom').hidden=true
+ $('roomStatus').textContent=''
+ if(!host){$('roomKey').value='';$('roomKey').focus()}
+}
+function requestRoom(request){
+ privateMatch=true
+ $('hostModes').hidden=$('joinForm').hidden=true
+ $('roomStatus').textContent='Connecting'
+ net.connect(active,'duel',null,request)
+}
+$('host').onclick=()=>roomMenu(true)
+$('join').onclick=()=>roomMenu(false)
+for(const value of ['duel','deathmatch']){
+ const button=modeButton(value)
+ button.onclick=()=>requestRoom({op:'host',mode:value,map:winner([])})
+ $('hostModes').append(button)
+}
+$('joinForm').onsubmit=e=>{
+ e.preventDefault()
+ const code=$('roomKey').value.trim().toUpperCase()
+ if(!/^[A-HJ-NP-Z2-9]{6}$/.test(code)){$('roomStatus').textContent='Invalid code';return}
+ requestRoom({op:'enter',code})
+}
+$('copyCode').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('copyCode').textContent);$('roomStatus').textContent='Copied'}
+ catch{const r=document.createRange();r.selectNodeContents($('copyCode'));getSelection().removeAllRanges();getSelection().addRange(r)}
+}
+$('cancelRoom').onclick=()=>leaveRoom()
+$('enterRoom').onclick=()=>{online=true;setupPending=false;play.click()}
 $('find').onclick=()=>$('search').hidden=false
 $('cancelSearch').onclick=()=>$('search').hidden=true
 for(const option of $('search').querySelectorAll('[data-mode]'))option.onclick=()=>{
@@ -859,7 +913,7 @@ $('return').onclick=()=>{clearInterval(voteClock);showResults(false);$('home').c
 function pause(){
  closeChat()
  if(done){running=false;keys={};stop(true);draw();showResults(true);return}
- if(!duel)net.close()
+ if(!duel&&!privateMatch)net.close()
  $('find').hidden=true;$('home').hidden=false;running=false;keys={};stop(done);menu.classList.remove('away');play.textContent=done?'Rematch':'Resume';draw()}
 play.onclick=async()=>{
  if(setupPending){paintSetup();$('setup').hidden=false;return}
@@ -905,11 +959,16 @@ document.addEventListener('pointerlockchange',async()=>{
  if(generation!==lockGeneration||document.pointerLockElement!==hud)return
  if(online&&!duel){
  if(again&&net.ballot)net.send({op:'ready'})
+ else if(privateMatch){
+ $('privatePanel').hidden=true
+ net.status='Waiting for rival'
+ net.send({op:'enterReady'})
+ }
  else net.connect(active,searchMode)
  }
  $('find').hidden=true
  running=true;menu.classList.add('away');$('results').classList.remove('show');last=performance.now()
- }else pause()
+ }else if(running||!setupPending)pause()
 })
 document.addEventListener('pointerlockerror',()=>{stop();$('note').textContent='Click again to capture the mouse.'})
 addEventListener('blur',()=>{if(running){pause();document.exitPointerLock()}})
@@ -928,9 +987,10 @@ addEventListener('mousemove',e=>{if(chat.hidden&&running&&!victory&&!me.dead){
 }})
 addEventListener('keydown',e=>{
  if(e.isComposing)return
+ if(e.target===$('roomKey'))return
  if(chat.hidden&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
  if(e.code==='KeyM')toggle()
- if(e.code==='KeyN')$('song').click()
+ if(e.code==='KeyN')$('nextTrack').click()
  }
  if(!running)return
  if(!chat.hidden){
@@ -948,12 +1008,12 @@ addEventListener('keydown',e=>{
  e.preventDefault();keys={};fire=boost=jump=0;chat.hidden=false;chat.focus({preventScroll:true});return
  }
  if(e.code==='ShiftLeft')zoomAt=age
- if(e.code==='KeyF'&&!me.dead&&!victory&&!flourish){styleId=manual++%7;flourish=tossDuration=manualToss}
+ if(e.code==='KeyF'&&!me.dead&&!victory&&!flourish){styleId=spins[manual++%spins.length];flourish=tossDuration}
  if(e.code==='Space'&&me.dead){requestRespawn();return}
  keys[e.code]=true
  if(e.code==='Space')jump=.14
  
- if(e.code==='KeyR'&&!duel&&!victory&&!restart)restart=.15
+ if(e.code==='KeyR'&&!privateMatch&&!duel&&!victory&&!restart)restart=.15
 
 })
 addEventListener('keyup',e=>keys[e.code]=false)
@@ -963,7 +1023,7 @@ function requestRespawn(){
 addEventListener('mousedown',e=>{
  if(!chat.hidden){e.preventDefault();return}
  if(me.dead&&e.button===0){requestRespawn();return}
- if(running&&!victory&&!me.dead&&(!duel||net.elapsed()>=0)){if(e.button===0&&!restart){
+ if(running&&(!privateMatch||duel)&&!victory&&!me.dead&&(!duel||net.elapsed()>=0)){if(e.button===0&&!restart){
  // Use the current view before another movement step. Buffer only during reload.
  if(me.cd<=0){camera();shoot(me,cam.position.clone(),cam.getWorldDirection(V()))}
  else fire=.11

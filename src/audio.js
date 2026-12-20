@@ -18,29 +18,86 @@ if(window.BOLT_STANDALONE){
 }
 const track=new Audio()
 const source=k=>window.musicURLs[k]
-function select(i){index=i;track.src=source(songs[i]);get('song').textContent=titles[i]+'    ⏭';playMusic()}
+let pausedByUser=false,cursor=-1
+const history=[]
+function select(i){
+ index=i;track.src=source(songs[i])
+ const [artist,title]=titles[i].split(' / ')
+ get('artist').textContent=artist
+ get('song').textContent=title
+ playMusic()
+}
 const bag=[]
 function nextSong(){
+ if(cursor+1<history.length)return select(history[++cursor])
  if(!bag.length)bag.push(...songs.keys())
  // Equal odds among remaining tracks. Exclude the last track on refill.
  const skip=bag.length>1?bag.indexOf(index):-1
  let slot=Math.floor(Math.random()*(bag.length-Number(skip>=0)))
  if(skip>=0&&slot>=skip)slot++
- select(bag.splice(slot,1)[0])
+ history.push(bag.splice(slot,1)[0])
+ if(history.length>100)history.shift()
+ cursor=history.length-1
+ select(history[cursor])
 }
 function playMusic(){
- if(index<0||!track.paused)return
+ if(pausedByUser||index<0||!track.paused)return
  track.play().catch(e=>{if(e.name!=='AbortError'&&e.name!=='NotAllowedError')console.warn(e)})
 }
 track.volume=get('music').value*.006
 if(window.musicURLs.you)nextSong()
-else {get('song').hidden=true;get('music').parentElement.hidden=true}
+else {get('player').hidden=true;get('music').parentElement.hidden=true}
 track.onended=nextSong
-get('song').onclick=()=>window.musicURLs.you&&nextSong()
+get('nextTrack').onclick=()=>window.musicURLs.you&&nextSong()
+get('previousTrack').onclick=()=>{
+ if(cursor>0)select(history[--cursor])
+ else track.currentTime=0
+}
 let awardBus
 function levels(){track.volume=muted?0:get('music').value*.006;if(out)for(const bus of [out,killBus,deathBus,awardBus])bus.gain.value=get('fx').value*.014}
-get('music').oninput=get('fx').oninput=levels
-export function toggle(){muted=!muted;levels()}
+get('fx').oninput=levels
+export function toggle(){
+ if(+music.value===0){music.value=36;music.dispatchEvent(new Event('input'));return}
+ muted=!muted;paintVolume();levels()
+}
+const playButton=get('playTrack'),seek=get('seek'),volume=get('volume'),music=get('music')
+function paintVolume(){
+ volume.value=muted?0:music.value
+ volume.style.setProperty('--fill',volume.value+'%')
+ get('muteTrack').setAttribute('aria-pressed',volume.value==='0')
+}
+music.addEventListener('input',()=>{muted=false;paintVolume();levels()})
+volume.oninput=()=>{
+ music.value=volume.value
+ music.dispatchEvent(new Event('input'))
+}
+get('muteTrack').onclick=toggle
+paintVolume()
+function playback(){
+ playButton.setAttribute('aria-label',track.paused?'Play':'Pause')
+ get('player').classList.toggle('playing',!track.paused)
+}
+playButton.onclick=()=>{
+ pausedByUser=!track.paused
+ if(pausedByUser)track.pause()
+ else playMusic()
+}
+track.onplay=track.onpause=playback
+function clock(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
+function progress(){
+ if(document.querySelector('main').classList.contains('away'))return
+ const duration=Number.isFinite(track.duration)?track.duration:0
+ seek.disabled=!duration;seek.max=duration||1
+ seek.value=track.currentTime
+ seek.style.setProperty('--fill',100*seek.value/seek.max+'%')
+ get('elapsed').textContent=clock(track.currentTime)
+ get('length').textContent=clock(duration)
+ seek.setAttribute('aria-valuetext',clock(track.currentTime)+' of '+clock(duration))
+}
+seek.oninput=()=>{track.currentTime=+seek.value;progress()}
+track.ontimeupdate=track.ondurationchange=track.onloadedmetadata=progress
+new MutationObserver(progress).observe(document.querySelector('main'),{attributes:true,attributeFilter:['class']})
+progress()
 // Trim decoded PCM, including codec padding. Keep a 2 ms lead-in with a
 // short ramp to retain the attack without a discontinuity on the first sample.
 function trimHit(key,b){
@@ -90,7 +147,7 @@ function prime(){
  }
  prime()
  // Browsers may reject initial autoplay. Retry within a trusted gesture.
- for(const event of ['pointerdown','keydown'])document.addEventListener(event,playMusic,true)
+ for(const event of ['pointerdown','keydown'])document.addEventListener(event,e=>{if(!playButton.contains(e.target))playMusic()},true)
  export function start(){clearTimeout(timer);levels();ac.resume();playMusic()
 }
 export function stop(finish=false){silence();clearTimeout(timer);if(finish)timer=setTimeout(()=>ac?.suspend(),1100);else ac?.suspend()}

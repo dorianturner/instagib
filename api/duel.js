@@ -1,6 +1,6 @@
 import {arenas,original,width,validMap,winner} from '../src/arenas.js'
 import {seconds,killLimit} from '../src/modes.js'
-import {randomUUID} from 'node:crypto'
+import {randomUUID,randomInt} from 'node:crypto'
 import http from 'node:http'
 import {WebSocketServer, WebSocket} from 'ws'
 const now=()=>performance.now()
@@ -72,6 +72,25 @@ function finish(r,reason){
  r.timer=setTimeout(()=>resolve(r),16000)
  }else for(const c of r.players){c.room=null;c.ws.close(1000)}
 }
+const rooms=new Map()
+function privateRoom(c,m){
+ c.pool=1;c.saints=c.modern=c.canVote=true
+ if(m.op==='host'){
+ const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+ let code
+ do{code=Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('')}while(rooms.has(code))
+ c.code=code;c.mode=m.mode==='deathmatch'?'deathmatch':'duel'
+ c.map=validMap(m.map)?m.map:winner([])
+ rooms.set(code,c)
+ send(c,{op:'hosted',code})
+ return
+ }
+ const host=rooms.get(m.code)
+ if(!host||host.ws.readyState!==1){send(c,{op:'invalid'});return c.ws.close(1000)}
+ rooms.delete(m.code)
+ const pair=[host,c]
+ for(const p of pair){p.pair=pair;send(p,{op:'paired',mode:host.mode,map:host.map})}
+}
 function join(c){
  const queue=queues[c.pool]
  const index=queue.findIndex(p=>p.ws.readyState===1&&(p.mode===c.mode||p.mode==='any'||c.mode==='any'))
@@ -140,6 +159,16 @@ function receive(c,data,binary){
  try{m=JSON.parse(data)}catch{return}
  if(m?.op==='ping'&&Number.isFinite(m.at))return send(c,{op:'pong',at:m.at,t})
  if(m?.op==='resume'&&c.pool===undefined)return resume(c,m.id,m.state)
+ if(c.pool===undefined&&(m?.op==='host'||m?.op==='enter'))return privateRoom(c,m)
+ if(c.pair&&m?.op==='enterReady'){
+ c.entered=true
+ const pair=c.pair
+ if(pair.every(p=>p.entered&&p.ws.readyState===1)){
+ for(const p of pair)p.pair=null
+ startRound(pair,pair[0].map,pair[0].mode)
+ }
+ return
+ }
  if(m?.op==='join'&&c.pool===undefined){
  c.pool=Number(m.version===5)
  c.mode=c.pool&&['any','deathmatch'].includes(m.mode)?m.mode:'duel'
@@ -203,6 +232,11 @@ hub.on('connection',ws=>{
  ws.on('error',()=>ws.terminate())
  ws.on('close',()=>{
  clearTimeout(refresh)
+ if(c.code&&rooms.get(c.code)===c)rooms.delete(c.code)
+ if(c.pair)for(const p of c.pair){
+ p.pair=null
+ if(p!==c){send(p,{op:'cancelled'});p.ws.close(1000)}
+ }
  clearTimeout(c.timeout)
  if(c.checkpoint&&transfers.get(c.checkpoint.key)===c)transfers.delete(c.checkpoint.key)
  const queue=queues[c.pool],index=queue?.indexOf(c)

@@ -25,11 +25,11 @@ globalThis.setTimeout=(fn,ms,...args)=>{
  return delay(fn,ms,...args)
 }
 const clients=[]
-function player(mode){
+function player(mode,room=null){
  const events=[]
  const n=network(m=>events.push(m))
  clients.push(n)
- n.connect(0,mode)
+ n.connect(0,mode,null,room)
  return {n,events}
 }
 async function wait(check){
@@ -69,6 +69,37 @@ try{
  assert.ok(['duel','deathmatch'].includes(e.events[0].mode))
  assert.equal(e.events[0].mode,f.events[0].mode)
  console.log('Mode filtering, Any, both clocks and live socket rotation with respawn passed')
+ const waiting=player('any')
+ await wait(()=>waiting.n.status==='Searching')
+ for(const mode of ['duel','deathmatch']){
+ const host=player(mode,{op:'host',mode,map:3})
+ await wait(()=>host.events[0]?.op==='hosted')
+ const code=host.events[0].code
+ assert.match(code,/^[A-HJ-NP-Z2-9]{6}$/)
+ const guest=player(null,{op:'enter',code})
+ await wait(()=>guest.events[0]?.op==='paired')
+ assert.equal(guest.events[0].mode,mode)
+ const duplicate=player(null,{op:'enter',code})
+ await wait(()=>duplicate.events[0]?.op==='invalid')
+ host.n.send({op:'enterReady'})
+ await sleep(50)
+ assert.equal(host.n.live,false)
+ guest.n.send({op:'enterReady'})
+ await wait(()=>host.n.live&&guest.n.live)
+ assert.equal(guest.events[1].map,3)
+ assert.equal(host.events[2].mode,mode)
+ assert.equal(waiting.n.live,false)
+ host.n.close()
+ await wait(()=>guest.events.at(-1).op==='cancelled')
+ assert.equal(guest.n.seeking,false)
+ }
+ const cancelled=player(null,{op:'host',mode:'duel'})
+ await wait(()=>cancelled.events[0]?.op==='hosted')
+ cancelled.n.close()
+ await sleep(50)
+ const stale=player(null,{op:'enter',code:cancelled.events[0].code})
+ await wait(()=>stale.events[0]?.op==='invalid')
+ console.log('Private room modes, ready gate, public isolation, duplicate codes and cancellation passed')
 }finally{
  globalThis.setTimeout=delay
  for(const client of clients)client.close()
