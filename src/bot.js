@@ -61,8 +61,13 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  const learnFrom=(key,value)=>habits[key]+=(value-habits[key])*learn
  let obs=[],heard=[],last,noise,seen,nextSense,nextPlan,nextMove,task,until,side,goal,commit,draw,hold,peek,coverSpot,route,routeUntil,stuck,lastPos,lastCheck,ready,post,contact,tracked,airborne,flourish
  const view=V(),rate=V(),drift=V(),wish=V(),pred=V(),temp=V()
+ // Carry the rival's observed flight style across lives. Use only delayed
+ // sightings and audible boosts, never the other player's live position.
+ let flightBias=0,flightHeight=9,lastLift=-100,observed=-100,diveUntil=0,nextDive=0
+ const lift=V(),ceiling=V(0,1,0)
  let jump=false,launch=null,nextBoost=0,landing=null,flight=0,airChain=false,hesitate=0,scan=0,peekHigh=false,escape=0,flank=null,flankEnd=0,peekAgain=false
  function spawn(a,t){
+ diveUntil=0;nextDive=t+5+air*4
  flank=null;flankEnd=escape=0;scan=t;nextBoost=life=t;landing=null;airChain=false;hesitate=0;obs=[];heard=[];last=noise=commit=post=route=coverSpot=null
  seen=false;nextSense=nextPlan=nextMove=ready=until=routeUntil=hold=peek=draw=0
  side=sign();task='search';stuck=0;lastPos=a.p.clone();lastCheck=t
@@ -118,6 +123,10 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  learnFrom('trigger',Number(e.t-contact<.45))
  }
  }
+ if(e.kind==='boost'){
+ if(e.t-lastLift<2.1)flightBias+=.42*(1-flightBias)
+ lastLift=e.t
+ }
  if(e.kind==='boost'&&e.t-spawnAt<2.3)learnFrom('spawnBoost',1)
  if(!seen)route=null
  }
@@ -125,6 +134,11 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  const s=obs.shift()
  if(!s.visible){seen=false;continue}
  const fresh=!last||s.t-last.t>.18
+ const elapsed=Math.min(.1,s.t-observed)
+ observed=s.t
+ const flying=!s.ground&&s.p.y>4
+ flightBias+=(Number(flying)-flightBias)*elapsed*(flying?1.45:.68)
+ if(flying)flightHeight+=(s.p.y-.96-flightHeight)*elapsed*1.9
  s.v=fresh?V():s.p.clone().sub(last.p).multiplyScalar(1/(s.t-last.t)).clampLength(0,35)
  if(!fresh)s.v.lerp(last.v,.16)
  if(fresh){
@@ -342,11 +356,42 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  if(wall(eye,other)>wall(eye,wish)){wish.copy(other);side*=-1;nextMove=t+.75}
  }
  }
+ // Reboost on the descending arc. Match the rival's altitude band while
+ // keeping the lateral orbit, with occasional landings to use cover.
+ const chase=flightBias>.42&&(fresh||t-lastLift<2.5||t-life<2)
+ if(chase){
+ if(t>nextDive&&!a.ground&&a.v.y<0){
+ diveUntil=t+rand(.83,1.32)
+ nextDive=diveUntil+rand(4,7)+air*3
+ }
+ if(t<diveUntil&&!stuck)return
+ const height=clamp(flightHeight-1.6+air*2+1.65*Math.sin((t-life)*1.86),5,16)
+ if(!commit&&a.boost<=0&&t>life+.28&&
+    (a.ground||a.v.y< -3&&a.p.y<height-1)&&a.p.y<height+1&&
+    !(coverSpot&&goal.equals(coverSpot)&&t<peek)){
+ const room=wall(eye,ceiling)-.52
+ if(room>3.6){
+ const rise=Math.min(room,clamp(height+3.2-a.p.y,4,12.8))
+ const vertical=Math.sqrt(64*rise)/30
+ lift.copy(wish)
+ if(lift.lengthSq()<.01)lift.set(-view.z,0,view.x)
+ lift.setLength(-Math.sqrt(1-vertical*vertical));lift.y=-vertical
+ if(near(eye,lift)){
+ launch=lift;landing=null;jump=false
+ nextBoost=t+.66
+ log('botBoost','orbit')
+ if(!a.ground){airChain=true;log('chain')}
+ }
+ }
+ }
+ return
+ }
  const high=rise>2.8&&dist<25&&radius>13&&(!attack||task==='perch')
  if(a.boost<=0&&t>nextBoost&&(a.ground||!airChain&&a.v.y<3&&skill>.45&&a.p.y<15&&!landing)&&!commit&&t>life+.28){
  const vertical=task==='vault'||high||stuck>=2||obstruction<2.4&&a.ground||(task==='peek'||task==='bait')&&t>=peek&&peekHigh
  const dodge=attack&&a.p.y<12&&(task==='break'||ready>t)&&Math.random()<skill*air*air*.33
  if(vertical||dodge){
+ if(wall(eye,ceiling)<4.12)return
  const dest=high?goal:a.p.clone().addScaledVector(wish,orbit?rand(6,10):rand(7,16))
  launch=arc(a,eye,dest)
  if(launch&&high&&!dodge){landing=dest.clone();flight=t+1.93}

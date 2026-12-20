@@ -35,3 +35,27 @@ try{
  else assert.ok(buff[0]/buff[1]>old[0]/old[1]+.04&&buff[0]/buff[1]<.7)
  }
 }finally{Math.random=original}
+
+// Observe a high rival from an already airborne position. Require repeated
+// launches on descent, with neither free boosts nor launches into a low roof.
+function hover(surface,clearance,ground){
+ const a={p:V(0,8,14),forward:V(),v:V(0,-6,0),step:0,ground:false,boost:0,cd:100}
+ const b={p:V(0,11,0),ground,safe:0,dead:false}
+ let launches=0
+ const brain=controller(1,0,{
+ wall:(p,d)=>d.y===1?clearance:100,cast:()=>false,near:()=>surface,log(){},fire(){},
+ motion(a,w,j,l,dt){
+ if(l){
+ assert.ok(a.boost<=0&&l.y<0&&Math.abs(l.length()-1)<1e-6)
+ a.boost=.66;launches++
+ }
+ a.boost-=dt
+ }})
+ brain.spawn(a,0)
+ for(let i=0;i<480;i++)brain.tick(a,b,i/120,1/120)
+ return launches
+}
+assert.ok(hover(true,18,false)>=3)
+assert.equal(hover(false,18,false),0)
+assert.equal(hover(true,2,false),0)
+assert.ok(hover(true,18,true)<=1)
