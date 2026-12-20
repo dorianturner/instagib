@@ -353,12 +353,17 @@ export function controller(level,style,{wall,cast,near,motion,fire,log}){
  }
  const tracking=last&&t-last.t<.85
  if(tracking){
+ // Use only perceived target motion. Keep ground duels and other profiles unchanged.
+ const aerial=level===1&&style===0&&(
+   (!a.ground&&a.v.lengthSq()>9)||(!last.ground&&last.v.lengthSq()>9))
  const lag=t-last.t
- const lead=Math.min(.56,lag+1.55/spring+.067)*predict
+ const lead=Math.min(.56,lag+1.55/spring+.067)*(predict+(aerial&&last.ground ? .07 : 0))
  pred.copy(last.p).addScaledVector(last.v,lead)
  if(!last.ground)pred.y-=16*lead*lead
  const r=eye.distanceTo(last.p)
- const error=spread*(.42+r*.037+last.v.length()*.031)*(1+Math.abs(mood)*.09)
+ if(aerial&&!a.ground&&!last.ground)pred.y+=.4*Math.max(0,.9-pred.y)
+ const noiseScale=aerial ? (a.ground ? .88 : .94) : 1
+ const error=spread*noiseScale*(.42+r*.037+last.v.length()*.031)*(1+Math.abs(mood)*.09)
  pred.addScaledVector(drift,error)
  if(ready>t-.16)pred.addScaledVector(temp.set(-view.z,0,view.x),habits.dodge*.82)
  pred.y+=habits.jump*.16+habits.spawnBoost*.1
