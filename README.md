@@ -129,6 +129,6 @@ The bot samples visibility at 30 Hz and chooses tactics about 14 times per secon
 
 ---
 
-<p align="center"><strong>Soundtrack</strong><br>Oppidan — You and I &nbsp; · &nbsp; Oppidan — Gravity &nbsp; · &nbsp; Disclosure — White Noise<br>Oppidan — Delfino Square &nbsp; · &nbsp; GLM-RST — Still Love You (Slowed)</p>
+<p align="center"><strong>Soundtrack</strong><br>Oppidan — You and I &nbsp; · &nbsp; Oppidan — Gravity &nbsp; · &nbsp; Disclosure — Confess to Me<br>Oppidan — Delfino Square &nbsp; · &nbsp; GLM-RST — Still Love You (Slowed) &nbsp; · &nbsp; LNRT — Right Now</p>
 
 <p align="center"><sub>See <a href="CREDITS.md">recording credits and usage restrictions</a> before redistributing the game or its audio.</sub></p>
