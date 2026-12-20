@@ -56,19 +56,20 @@ export function network(onEvent){
  function close(){
  clearTimeout(timer);clearTimeout(retry);clearInterval(pingTimer)
  const old=ws;ws=null;old?.close()
- resetBuffer();net.live=false;net.status='';net.seeking=false
+ resetBuffer();net.ballot=false;net.live=false;net.status='';net.seeking=false
  }
- function connect(){
+ function connect(preferred){
  close()
  net.seeking=true;net.status='Connecting';best=Infinity;net.rtt=0
  const url=globalThis.BOLT_RELAY||(location.protocol==='file:'?'ws://127.0.0.1:8766/duel':(location.protocol==='https:'?'wss://':'ws://')+location.host+(globalThis.BOLT_STANDALONE?'/duel':'/api/duel'))
  let socket
  function lost(){
  if(socket!==ws)return
+ if(net.ballot){close();onEvent({op:'departed'});return}
  const live=net.live
  close();net.seeking=true;net.status='Retrying'
  if(live)onEvent({op:'left'})
- retry=setTimeout(connect,2000)
+ retry=setTimeout(()=>connect(preferred),2000)
  }
  try{socket=ws=new WebSocket(url)}catch{socket=ws;lost();return}
  socket.binaryType='arraybuffer'
@@ -97,15 +98,16 @@ export function network(onEvent){
  const first=best===Infinity,ms=time-m.at
  net.rtt=first?Math.round(ms):Math.round(net.rtt*.8+ms*.2)
  if(ms<best){best=ms;offset=m.t+ms/2-time}
- if(first){clearTimeout(timer);send({op:'join',version:2})}
+ if(first){clearTimeout(timer);send({op:'join',version:3,map:preferred})}
  return
  }
  if(m.op==='queue'){net.status='Searching';return}
  if(m.op==='match'){
- net.live=true;net.status='Duel';net.id=m.id;net.start=m.start;epoch=m.start-offset;next=0;resetBuffer()
+ net.ballot=false;net.live=true;net.status='Duel';net.id=m.id;net.start=m.start;epoch=m.start-offset;next=0;resetBuffer()
  }
  if(m.op==='spawn'&&m.id!==net.id)resetBuffer()
- if(m.op==='end'){close();onEvent(m);return}
+ if(m.op==='end'){net.live=false;net.ballot=true;net.status='Waiting for rival';onEvent(m);return}
+ if(m.op==='departed'){close();onEvent(m);return}
  if(m.op==='left'){lost();return}
  onEvent(m)
  }

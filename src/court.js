@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import {V,pi,TAU,sin,cos,clamp,scene,cam,gl,group,mesh,mat,ring,ball,tube,glow,texture,blocks} from './world'
-const arch=group(),cube=new T.BoxGeometry(),orange=0xffab48,black=0x1b1720,brass=0x996042
+import {V,pi,TAU,sin,cos,clamp,scene,cam,gl,group,mesh,mat,ring,ball,tube,glow,texture,blocks,arenaId} from './world'
+let arch
+const cube=new T.BoxGeometry(),orange=0xffab48,black=0x1b1720,brass=0x996042
 let seed=781
 const rnd=()=> (seed=seed*16807%2147483647)/2147483647
 export function box(g,c,x,y,z,w,h,d,lit=true){
@@ -133,9 +134,9 @@ muck.colorSpace=T.NoColorSpace
 function finish(map){
  let m=new T.MeshLambertMaterial({map})
  m.onBeforeCompile=s=>{
- Object.assign(s.uniforms,{muck:{value:muck},storm,clock,spark,source,glassLight:{value:stained.map}})
+ Object.assign(s.uniforms,{arenaId,muck:{value:muck},storm,clock,spark,source,glassLight:{value:stained.map}})
  s.vertexShader='varying vec3 wp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n wp=position;')
- s.fragmentShader='uniform sampler2D glassLight,muck;uniform vec4 spark,source;uniform float clock,storm;varying vec3 wp;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+ s.fragmentShader='uniform float arenaId;uniform sampler2D glassLight,muck;uniform vec4 spark,source;uniform float clock,storm;varying vec3 wp;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
  vec3 p=abs(wp);
  vec3 l=p-vec3(10.,3.7,7.7),l2=p-vec3(4.4,2.,16.6);
  vec3 moon=p-vec3(0.,14.,30.);
@@ -200,6 +201,15 @@ function finish(map){
  refl+=texture2D(glassLight,roseUV+.5,2.).rgb*rim*.68;
  outgoingLight+=wet*(.095+sheen)*refl;
  
+ }
+ if(arenaId>.5&&arenaId<1.5){
+ float r=length(wp.xz);
+ float forge=exp(-.34*abs(29.-r))*(.7+.3*sin(clock*5.+p.y));
+ float heat=1./(1.+abs(r-6.)*1.2+wp.y*.7)+.42/(1.+abs(r-17.)*2.);
+ outgoingLight=outgoingLight*vec3(1.17,.72,.59)+vec3(1.,.235,.035)*(.19*forge+.28*heat)*(diffuseColor.r+.24);
+ }else if(arenaId>1.5){
+ float pond=1./(1.+abs(length(wp.xz-sign(wp.x)*vec2(16.,6.))-4.)+.32*p.y);
+ outgoingLight=outgoingLight*vec3(.73,1.13,1.06)+vec3(.006,.13,.126)*pond;
  }
  vec3 a=spark.xyz-wp,b=source.xyz-wp;
  outgoingLight+=vec3(1.,.225,.034)*(spark.w/(1.+dot(a,a))+source.w/(1.+dot(b,b)))*(.14+diffuseColor.rgb);
@@ -361,6 +371,13 @@ function pier(x,z,h){
  }
 }
 export function court(){
+ arch=group();flames.length=0
+ if(arenaId.value){
+ stone(slate,0,-.55,0,74,1.1,64)
+ solid(0,0,74,64,28,27,dark,false)
+ if(arenaId.value===1)bellfoundry()
+ else mourning()
+ }else{
  scene.add(cam,new T.HemisphereLight(0xb8d3ff,0x643441,1.25))
  scene.fog=new T.FogExp2(0x354362,.013)
  let sun=new T.DirectionalLight(0xffcf9b,1.57);sun.position.set(-28,30,-19);scene.add(sun)
@@ -422,6 +439,7 @@ export function court(){
  for(let j=0;j<32;j++){let a=j*TAU/32
  box(arch,brass,5.45*sin(a),.019,5.45*cos(a),.06,.024,2.38).rotation.y=a
  }
+ }
  // Painted light pools on the worn flagstones.
  let pool=texture(512,(c,n)=>{
  c.translate(256,256)
@@ -449,6 +467,7 @@ export function court(){
  m.rotation.x=-pi/2
  }
  batch(shadows)
+ if(!arenaId.value){
  for(let k of [-1,1])for(let j of [-1,1]){
  for(let off of [-.68,0,.68]){
  let x=k*4.7+off,z=j*18.54
@@ -476,9 +495,196 @@ export function court(){
  }
  glow(scene,0xff9536,0,19.5,z,8).material.opacity=.42
  }
+ }
  let dust=new T.BufferGeometry(),coords=[]
  for(let i=0;i<820;i++)coords.push((rnd()-.5)*70,rnd()*25,(rnd()-.5)*60)
  dust.setAttribute('position',new T.Float32BufferAttribute(coords,3))
  ash=new T.Points(dust,new T.PointsMaterial({color:0xffcd85,size:1.35,sizeAttenuation:false,opacity:.6,transparent:true,depthWrite:false}));ash.visible=false
  batch(arch,true);arch.name="masonry"
+}
+
+// Static geometry is merged once per arena. The material clock and muzzle
+// uniforms are shared, so a map switch does not introduce a second render loop.
+function cable(a,b,r,c){
+ const d=b.clone().sub(a),m=tube(arch,c,0,0,0,r,d.length())
+ m.position.copy(a).lerp(b,.5);m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize())
+}
+function curved(inner,outer,lo,hi,start,end,c){
+ const path=new T.Shape()
+ path.absarc(0,0,outer,start,end,false)
+ path.absarc(0,0,inner,end,start,true);path.closePath()
+ const geo=new T.ExtrudeGeometry(path,{depth:hi-lo,curveSegments:48,bevelEnabled:false})
+ const uv=geo.attributes.uv
+ for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/6,uv.getY(i)/6)
+ mesh(arch,geo,c,0,lo,0).rotation.x=-pi/2
+}
+function bellfoundry(){
+ scene.fog=new T.FogExp2(0x582c35,.021)
+ scene.add(new T.HemisphereLight(0xffcfac,0xbc4b29,1.38))
+ const sun=new T.DirectionalLight(0xffdeb7,2.05);sun.position.set(16,30,-14);scene.add(sun)
+ const bronze=new T.MeshStandardMaterial({color:0xbe6834,metalness:.52,roughness:.38})
+ const fire=mat(0xff7121,false),hot=mat(0xffdb7e,false)
+ curved(29.1,30.2,0,27,0,TAU,wall)
+ for(let h of [1,10,10.42,21,24,25])ring(arch,h===10?bronze:trim,0,h,0,29,.24,true,true)
+ for(let i=0;i<24;i++){
+ const a=i*TAU/24,x=sin(a),z=cos(a)
+ const g=group(arch);g.position.set(28.95*x,0,28.95*z);g.rotation.y=a+pi
+ for(const h of [2,13]){
+ box(g,black,0,h+3,0,5.2,6.2,.38)
+ for(let j=-3;j<=3;j++){
+ const tall=5.4-j*j*.18
+ box(g,fire,j*.67,h+tall/2,.22,.48,tall,.09)
+ box(g,hot,j*.67,h+tall*.28,.3,.21,tall*.55,.05)
+ }
+ for(let j=1;j<4;j++)box(g,black,0,h+1.38*j,.38,5,.13,.16)
+ }
+ vault(x*28.4,12,z*28.4,3.6,9,a)
+ tube(arch,dark,28.5*sin(a+pi/24),13,28.5*cos(a+pi/24),.66,26)
+ if(i%2===0){
+ glow(scene,0xff5613,x*27.9,15,z*27.9,12).material.opacity=.45
+ cable(V(28*x,22,28*z),V(5*x,26,5*z),.38,dark)
+ }
+ }
+ // Twin crescent galleries with a clear lower passage beneath them.
+ for(let k of [-1,1]){
+ const a=k===1?0:pi
+ for(const [bottom,top,r,c] of [[3.92,4.78,20,wall],[4.78,5,19.9,trim],[4.18,4.27,19.92,bronze]])
+ curved(r,29,bottom,top,a+.37,a+pi-.37,c)
+ curved(21.5,29,5,8,a+1.27,a+pi-1.27,dark)
+ curved(21.4,29,7.81,8,a+1.27,a+pi-1.27,bronze)
+ for(let j=-5;j<=5;j++){
+ const u=j*.218,x=21.6*sin(u),z=k*21.6*cos(u)
+ if(j%2===0)solid(x,z,1.55,1.55,4.2,0,dark)
+ if(Math.abs(j)===2||Math.abs(j)===4)torch(x,5.5,z)
+ }
+ for(let j=0;j<11;j++)solid(k*22,k*(1.25+j*.79),4.4,.8,(j+1)*5/11,0,wall,false)
+ // Rise from the lower crescent onto the high landing.
+ for(let j=0;j<7;j++)solid(k*(11.6-j*.69),k*24,.71,4.4,5+(j+1)*3/7,4.95,trim,false)
+ for(let j of [-1,1]){
+ let x=j*12,z=k*12
+ solid(x,z,5.5,5.5,4,0,dark)
+ for(let h of [.24,3.42,3.86])ring(arch,bronze,x,h,z,2.92,.125,true,true)
+ torch(x,4.04,z);glow(scene,0xff7b22,x,4.88,z,5).material.opacity=.58
+ }
+ }
+ for(const r of [7,7.32,9,16.85,17.3,19.6])ring(arch,brass,0,.014,0,r,.042,true,true)
+ for(let i=0;i<48;i++){
+ const a=i*TAU/48
+ curved(16.92,17.22,.013,.028,a,a+.103,fire)
+ box(arch,brass,8.17*sin(a),.02,8.17*cos(a),.08,.03,1.05).rotation.y=a
+ }
+ // The great bell and the iron crown that suspends it.
+ const profile=[[.01,.8],[6.36,.8],[6.55,1],[6.49,1.35],[5.85,1.9],[5.18,3.2],[4.75,5.6],[4.5,7.8],[4.34,8.35],[3.87,9],[2.4,9.63],[1.5,9.76],[1.5,10],[.01,10]]
+ mesh(arch,new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),96),bronze)
+ for(const [r,y,h] of [[6.6,0,1.4],[5.65,1.4,2.5],[5,2.5,4.8],[4.63,4.8,8.5],[3.5,8.5,9.5],[1.5,9.5,10]]){
+ blocks.push({x0:-r,x1:r,z0:-r,z1:r,y0:y,y1:h,radius:r})
+ }
+ tube(arch,dark,0,.39,0,6.67,.78)
+ for(const [y,r] of [[.72,6.6],[1.27,6.48],[1.8,5.95],[3.27,5.2],[6.3,4.68],[7.8,4.5],[8.12,4.45],[9.64,2.4]])
+ ring(arch,y===.72?fire:brass,0,y,0,r,.11,true,y!==.72)
+ for(let j=0;j<20;j++){
+ const a=TAU*j/20,g=group(arch);g.rotation.y=a
+ const mark=box(g,brass,0,4.9,4.95,.7,.7,.17);mark.rotation.z=pi/4
+ box(g,brass,0,4.9,4.91,.09,2.34,.17).rotation.x=-.166
+ box(g,fire,0,4.9,5.06,.29,.29,.08,false).rotation.z=pi/4
+ }
+ for(let i=0;i<4;i++){
+ const a=i*pi/2
+ for(let j=0;j<17;j++){
+ const q=ring(arch,bronze,sin(a)*(1.55+j*.31),10+j*.93,cos(a)*(1.55+j*.31),.39,.095,false,true)
+ q.scale.y=1.64;q.rotation.set(.31,a,0);q.rotateY(j%2*pi/2)
+ }
+ }
+ for(const r of [3,6.6,8,12])ring(arch,brass,0,25.8,0,r,.21,true,true)
+ mesh(arch,new T.CircleGeometry(8,80),mat(0xffd69f,false),0,26.6,0).rotation.x=pi/2
+ glow(scene,0xff9d4d,0,24,0,21).material.opacity=.6
+}
+function mourning(){
+ scene.fog=new T.FogExp2(0x263d52,.018)
+ scene.add(new T.HemisphereLight(0xb3eaff,0x6b465b,1.46))
+ const moon=new T.DirectionalLight(0xd3eaff,2.2);moon.position.set(-22,40,8);scene.add(moon)
+ const jade=mat(0x76ffe2,false),silver=0xb5a99b
+ const pool=new T.MeshStandardMaterial({color:0x126c75,roughness:.13,metalness:.42})
+ const pale=stained.clone();pale.color.setHex(0x83ffed)
+ for(const s of [-1,1]){
+ // Offset enclosures joined by a low arch and two open flanks.
+ solid(0,s*29.5,74,5,27,0,dark,false)
+ solid(s*35.5,0,1,62,27,0,dark,false)
+ solid(s*21.5,-s*22.5,27,9,27,0,wall,false)
+ solid(s*3,-s*26,10,8,27,0,wall,false)
+ solid(0,s*10,8,10,9,0,wall)
+ solid(s*16,s*6,6.8,6.8,3.9,0,dark)
+ for(const [x,z] of [[21,-13],[9,5]])solid(s*x,s*z,4.85,4.85,3,0,wall)
+ solid(s*21,s*22.5,28,8.9,5,0,wall)
+ solid(s*31,s*7,8,22,5,0,wall)
+ for(let i=0;i<11;i++)solid(s*31,s*(-13.5+i*.91),8,.92,(i+1)*5/11,0,wall,false)
+ for(let i=0;i<4;i++){
+ const x=s*(10.5+7*i)
+ pier(x,s*25.8,23)
+ vault(x+s*3.5,7,s*25.8,3.5,8.6)
+ windowPane(x+s*3.5,7,s*26.75,1.88,s>0?pi:0)
+ banner(x,s*24.67,12,s>0?pi:0)
+ }
+ for(let j=0;j<3;j++){
+ const z=s*(j*7-2)
+ vault(34.5*s,6,z,3.5,10,pi/2)
+ windowPane(s*34.75,6,z,2,-s*pi/2)
+ }
+ for(let j of [-1,1]){
+ const x=s*(21+j*7)
+ vault(x,3,-s*17.5,6.8,16)
+ for(let i=-1;i<=1;i++){
+ let k=i?7:10
+ const pane=mesh(arch,new T.CircleGeometry(1.88,48),pale,x+i*3.7,k,-s*17.35)
+ pane.rotation.y=s>0?0:pi;pane.scale.y=1.66
+ }
+ pier(x-6.5*s,-s*16.6,22)
+ }
+ for(const z of [-12,-6,3,11])torch(26.6*s,z< -5?2.1:5.35,z*s)
+ for(const z of [6.5,13.5]){
+ for(const side of [-1,1]){torch(4.16*side,2.2,s*z);banner(4.08*side,s*z,6,side*pi/2)}
+ }
+ rose(0,16.7,s*15.18,5,s>0?0:pi)
+ vault(0,9,s*15.09,4,14)
+ rose(0,16.7,s*14.1,5,s>0?pi:0)
+ for(let i=-1;i<=1;i+=2)tube(arch,dark,i*3.76,15.6,s*14.4,.36,13.5)
+ // Moonlit reliquaries surrounded by shallow reflecting basins.
+ const x=s*16,z=s*6
+ tube(arch,pool,x,.027,z,5.7,.042)
+ for(let r of [3.56,5.52,5.76])ring(arch,silver,x,.07,z,r,.078,true,true)
+ for(let i=0;i<16;i++){
+ const a=i*TAU/16
+ const m=box(arch,brass,x+4.65*sin(a),.07,z+4.65*cos(a),.12,.045,1.48)
+ m.rotation.y=a
+ }
+ for(let y of [.37,3.34,3.92])ring(arch,silver,x,y,z,3.61,.142,true,true)
+ ring(arch,jade,x,3.62,z,3.61,.046)
+ for(let j=0;j<8;j++){
+ const a=j*pi/4,g=group(arch);g.position.set(x+3.31*sin(a),1.82,z+3.31*cos(a));g.rotation.y=a
+ box(g,brass,0,0,0,.08,2.15,.13)
+ box(g,jade,0,.34,.09,.45,.45,.055,false).rotation.z=pi/4
+ }
+ for(const r of [2.4,2.7,3.19])ring(arch,r===2.7?jade:silver,x,4.15,z,r,.075,true,r!==2.7)
+ glow(scene,0x51ffd8,x,4.55,z,7).material.opacity=.31
+ // Tall cypresses against the pale tracery.
+ for(const [xx,zz,y] of [[7,24,0],[26,24,5],[32,14,5],[33,-15,0]]){
+ const x=s*xx,z=s*zz
+ tube(arch,black,x,y+4,z,.31,8)
+ for(let i=0;i<11;i++){
+ let m=mesh(arch,new T.SphereGeometry(1,12,9),i%2?0x193435:0x12272e,x+.24*sin(i*2),y+3+i*.68,z+.27*cos(i*2))
+ m.scale.set(1.15-.07*i,3.3,1.1-.068*i)
+ }
+ }
+ }
+ solid(0,0,8,10,9,7.9,trim,false)
+ for(let s of [-1,1]){
+ vault(s*4,2,0,5,5.75,pi/2)
+ for(let z of [-1,1])pier(s*4.5,z*5.6,10)
+ for(let j of [-1,1]){
+ pier(s*16,j*14,15)
+ vault(s*16,14,j*7,7,10,pi/2)
+ if(s===1)vault(0,14,j*14,16,10)
+ }
+ pier(s*16,0,15)
+ }
 }

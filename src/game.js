@@ -1,9 +1,10 @@
+import {arenas,validMap} from './arenas'
 import {controller,levels,styles} from './bot'
 import {network} from './network'
 import {atmosphere,launch,ignite,update} from './ambience'
 import {indexStone,near,castStone} from './surface'
 import {settleBolts,clean,lodge,count,splatter,bloodVertices} from './impacts'
-import {V,pi,TAU,cos,sin,clamp,scene,cam,gl} from './world'
+import {V,pi,TAU,cos,sin,clamp,scene,cam,gl,blocks,arenaId} from './world'
 import {lightFrame,fadeLights,flareAt,court,flames,ash} from './court'
 import {motion,floor,wall,intersect} from './motion'
 import {wave,explode,crossbow,knight,trace,shatter,animate,hand,eye} from './actors'
@@ -12,10 +13,28 @@ const $=id=>document.getElementById(id),hud=$('hud'),c=hud.getContext('2d'),menu
 let restart=0,land=0,rebirth=0,veil=0,victory=0,zoom=0,banner='',bannerUntil=0,remaining=120
 const respawnDelay=.65
 let quality=.8,lag=0,width,height,ratio,running=false,done=false,keys={},yaw=0,pitch=0,age=0,kick=0,hit=0,flash=0,wind=0,jump=0,boost=0,fire=0,side=0,walk=0,streak=0,streakTime=0
-court();atmosphere(flames);indexStone();gl.autoClear=false
+const worlds=[]
+let active=-1,practice=0,positions=[]
+function loadMap(id){
+ if(!validMap(id)||id===active)return
+ if(active>=0)scene.remove(...worlds[active].objects)
+ active=arenaId.value=id
+ blocks.length=0
+ const cached=worlds[id]
+ if(cached){
+ scene.add(...cached.objects);scene.fog=cached.fog;blocks.push(...cached.blocks)
+ }else{
+ const old=new Set(scene.children)
+ court();atmosphere(flames)
+ worlds[id]={objects:scene.children.filter(obj=>obj!==cam&&!old.has(obj)),fog:scene.fog,blocks:blocks.slice()}
+ }
+ indexStone()
+ positions=[...arenas[id].starts,...arenas[id].spawns]
+}
+loadMap(0)
+gl.autoClear=false
 gl.info.autoReset=false
 const bow=crossbow(),actors=[-1,0].map(i=>({i,p:V(),v:V(),forward:V(),model:i<0?null:knight(i)})),me=actors[0],bots=actors.slice(1)
-const positions=[[0,0,22],[-2,0,7],[18,5.6,0],[-18,5.6,0],[0,0,-23],[28,8.6,1],[-28,8.6,-1],[10,12.15,-4],[-10,12.15,4],[19,6.5,-26],[-19,6.5,26],[28,3.4,15],[-28,3.4,-15]]
 const tossDuration=.78
 let flourish=0,airUntil=0,airShot=0,shotSeq=0,predicted=0
 let online=false,duel=false,spawnPending=false,notice='',noticeUntil=0
@@ -69,14 +88,14 @@ function spawn(a,first=false){
  a.p.set(...pos);a.v.setScalar(0);a.forward.set(-a.p.x,0,-a.p.z).normalize()
  Object.assign(a,{ground:true,dead:0,safe:age+2,grace:.08,step:0,boost:0,cd:a===me?0:1+Math.random(),target:null,lock:0,change:0,side:1,blocked:false,jumped:false,landed:false,launched:false})
  if(a===me){
- yaw=first?0:Math.atan2(a.p.x,a.p.z);pitch=first?.054:0;kick=fire=jump=boost=wind=walk=0;streak=0
+ yaw=Math.atan2(a.p.x,a.p.z);pitch=first?.054:0;kick=fire=jump=boost=wind=walk=0;streak=0
  }
  if(a===me){brain.playerSpawn(age);if(!first)brain.hear('spawn',a.p,bots[0],age)}
  else brain.spawn(a,age)
  log('spawn',a.i)
 }
 function reset(){
- brain=controller(online?1:level,online?0:style,{wall,cast:castStone,near,motion,fire:shoot,log})
+ brain=controller(online?1:level,online?0:style,{arena:arenas[active],wall,cast:castStone,near,motion,fire:shoot,log})
  names[1]=brain.persona
  const {trim,horns}=bots[0].model
  trim.color.setHex(styles[brain.style][7])
@@ -105,9 +124,17 @@ function enterDuel(pos,id){
  }
 }
 function networkEvent(m){
+ if(m.op==='ballot'){paintVote(m.votes);return}
+ if(m.op==='winner'){setWinner(m.map,m.votes);return}
+ if(m.op==='departed'){
+ if(done||victory){setWinner(chosen??myVote??active,[])}
+ else if(online&&running)net.connect(active)
+ return
+ }
  if(m.op==='match'){
+ loadMap(m.map??0)
  reset();duel=true;names[1]='Rival';veil=1;notice=''
- enterDuel([0,0,22],0);enterDuel([0,0,-22],1)
+ enterDuel(arenas[active].starts[0],0);enterDuel(arenas[active].starts[1],1)
  return
  }
  if(m.op==='left'){
@@ -118,6 +145,7 @@ function networkEvent(m){
  if(!duel)return
  if(m.op==='chat'){showChat(m);return}
  if(m.op==='end'){
+ beginVote()
  me.kills=m.score[net.id];bots[0].kills=m.score[1-net.id]
  victory=1.35
  if(!running)finish()
@@ -148,6 +176,7 @@ function networkEvent(m){
 }
 function finish(){
  if(online&&!duel){reset();veil=1;return}
+ if(!online)beginVote()
  done=true
  let other=bots[0].kills
  let outcome=me.kills===other?'Draw':me.kills>other?'Victory':'Defeat'
@@ -526,6 +555,9 @@ try{
  const prefs=JSON.parse(localStorage.getItem('vesper.bot'))
  if(prefs&&levels[prefs.level]&&styles[prefs.style]&&Number.isInteger(prefs.level)&&Number.isInteger(prefs.style))({level,style}=prefs)
 }catch{}
+const mapPicker=$('mapPicker')
+for(const [id,map] of arenas.entries())mapPicker.add(new Option(map.name,id))
+mapPicker.onchange=()=>practice=Number(mapPicker.value)
 function paintSetup(){
  Array.from(ranks.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===level))
  $('botName').textContent=styles[style][0]
@@ -541,14 +573,56 @@ $('nextBot').onclick=()=>{style=(style+1)%styles.length;paintSetup()}
 $('cancelBot').onclick=()=>$('setup').hidden=true
 $('fight').onclick=()=>{
  try{localStorage.setItem('vesper.bot',JSON.stringify({level,style}))}catch{}
- $('setup').hidden=true;setupPending=false;online=false;reset();play.click()
+ $('setup').hidden=true;setupPending=false;online=false;loadMap(practice);reset();play.click()
 }
-$('find').onclick=()=>{setupPending=false;online=true;reset();play.click()}
-$('rematch').onclick=()=>play.click()
-$('return').onclick=()=>{showResults(false);$('home').click()}
+$('find').onclick=()=>{setupPending=false;online=true;loadMap(practice);reset();play.click()}
+let chosen=null,myVote=null,voteClock
+const voteButtons=arenas.map((m,i)=>{
+ const b=document.createElement('button')
+ b.style.setProperty('--picture','url('+window.arenaImages[i]+')')
+ b.innerHTML='<span>'+m.name+'</span><small></small>'
+ b.onclick=()=>{
+ if(validMap(chosen)&&online&&net.ballot)return
+ myVote=i
+ if(online&&net.ballot)net.send({op:'vote',map:i})
+ else setWinner(i,[i])
+ }
+ $('ballot').append(b);return b
+})
+function paintVote(votes){
+ for(const [i,b] of voteButtons.entries()){
+ b.setAttribute('aria-pressed',i===myVote)
+ b.classList.toggle('winner',i===chosen)
+ b.querySelector('small').textContent='◆'.repeat(votes.filter(n=>n===i).length)
+ }
+}
+function beginVote(){
+ clearInterval(voteClock)
+ chosen=myVote=null;paintVote([])
+ $('rematch').textContent='Play next'
+ if(online){
+ const until=performance.now()+16000
+ voteClock=setInterval(()=>{
+ const left=Math.max(0,Math.ceil((until-performance.now())/1000))
+ $('voteTitle').textContent='Vote for the next arena   ·   '+left
+ if(!left)clearInterval(voteClock)
+ },250)
+ }
+ $('voteTitle').textContent='Vote for the next arena'
+ $('rematch').disabled=true
+}
+function setWinner(map,votes){
+ clearInterval(voteClock)
+ chosen=map;paintVote(votes)
+ $('voteTitle').textContent='Next   ·   '+arenas[map].name
+ $('rematch').disabled=false
+ $('rematch').textContent=online&&!net.ballot?'Find match':'Play next'
+}
+$('rematch').onclick=()=>{if(validMap(chosen))play.click()}
+$('return').onclick=()=>{clearInterval(voteClock);showResults(false);$('home').click()}
 function pause(){
  closeChat()
- if(done){$('rematch').textContent=online?'Find match':'Rematch';running=false;keys={};stop(true);showResults(true);return}
+ if(done){running=false;keys={};stop(true);showResults(true);return}
  if(!duel)net.close()
  $('find').hidden=true;$('home').hidden=false;running=false;keys={};stop(done);menu.classList.remove('away');play.textContent=done?'Rematch':'Resume';draw()}
 play.onclick=async()=>{
@@ -556,8 +630,12 @@ play.onclick=async()=>{
  try{$('note').textContent='';start();await hud.requestPointerLock()}catch(e){stop();$('note').textContent='Wait a moment, then click again.'}}
 document.addEventListener('pointerlockchange',()=>{
  if(document.pointerLockElement===hud){
- if(done){duel=false;names[1]='Maw';reset()}
- if(online&&!duel)net.connect()
+ const again=done&&validMap(chosen)
+ if(done){duel=false;names[1]='Maw';if(again){loadMap(chosen);if(!online)mapPicker.value=practice=chosen}reset()}
+ if(online&&!duel){
+ if(again&&net.ballot)net.send({op:'ready'})
+ else net.connect(again?active:undefined)
+ }
  $('find').hidden=true
  running=true;menu.classList.add('away');$('results').classList.remove('show');last=performance.now()
  }else pause()
@@ -631,6 +709,6 @@ reset();resize()
  lodge(V(0,2,16),V(0,-1,0));render();animate(10);clean();render()
  addEventListener('resize',resize);requestAnimationFrame(loop)
 if(location.hash==='#inspect')window.inspectGame={
- state:()=>({bot:duel?null:brain.info(),bowPose:[...bow.g.position.toArray(),...bow.g.quaternion.toArray()],flourish,airUntil,online,duel,status:net.status,rtt:net.rtt,buffer:net.jitter,coast:net.coast,gaps:net.gaps,received:net.received,id:net.id,age,done,streak,remaining,banner,zoom,blood:bloodVertices(),bolts:count(),marks,frames,events,running,yaw,pitch,actors:actors.map(a=>({p:a.p.toArray(),v:a.v.toArray(),ground:a.ground,dead:a.dead,safe:a.safe,shots:a.shots,kills:a.kills,deaths:a.deaths})),calls:gl.info.render.calls}),
+ state:()=>({map:active,chosen,bot:duel?null:brain.info(),bowPose:[...bow.g.position.toArray(),...bow.g.quaternion.toArray()],flourish,airUntil,online,duel,status:net.status,rtt:net.rtt,buffer:net.jitter,coast:net.coast,gaps:net.gaps,received:net.received,id:net.id,age,done,streak,remaining,banner,zoom,blood:bloodVertices(),bolts:count(),marks,frames,events,running,yaw,pitch,actors:actors.map(a=>({p:a.p.toArray(),v:a.v.toArray(),ground:a.ground,dead:a.dead,safe:a.safe,shots:a.shots,kills:a.kills,deaths:a.deaths})),calls:gl.info.render.calls}),
  advance:s=>{for(let i=0;i<s*120&&running;i++)tick(1/120);render()}
 }

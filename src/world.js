@@ -31,3 +31,5 @@ const shade=new T.MeshBasicMaterial({map:flare,transparent:true,color:0x10212c,o
 export function shadow(g,x,z,s,y=.012){let m=mesh(g,new T.PlaneGeometry(s,s),shade,x,y,z);m.rotation.x=-pi/2;return m}
 export const teal=0x75fff3,gold=0xd78b46,red=0xff224c,ink=0x102634,stone=0xf1debb
 export const blocks=[]
+
+export const arenaId={value:0}

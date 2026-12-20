@@ -11,7 +11,7 @@
   &nbsp; · &nbsp; <a href="CREDITS.md">Credits</a>
 </p>
 
-**BOLT** is a first-person instagib duel in a ruined cathedral. Bait a shot from behind a pillar, kick off the wall, and catch your rival reloading. The first player to 20 kills wins. If the two-minute clock runs out, the higher score wins.
+**BOLT** is a first-person instagib duel across three gothic arenas. Bait a shot from behind a pillar, kick off the wall, and catch your rival reloading. The first player to 20 kills wins. If the two-minute clock runs out, the higher score wins.
 
 <table>
 <tr>
@@ -28,9 +28,18 @@
 
 ## Choose a duel
 
+### Arenas
+
+| Cathedral | The Bellfoundry | Mourning Court |
+| --- | --- | --- |
+| ![The nave](docs/cathedral.jpg) | ![Bronze bell and galleries](docs/bellfoundry.jpg) | ![Moonlit court](docs/mourning.jpg) |
+| Launch above the nave for long shots. | Circle the bell or cut under a crescent gallery. | Take the centre arch or flank through either side passage. |
+
+Vote on the results screen. The most votes win. A split picks randomly between the tied maps. Online voting closes after both votes or 16 seconds. With no votes, all three maps are eligible. Both players choose **Play next** to continue together. In practice your choice decides immediately.
+
 **Find match** starts a warm-up against Maw on Duelist. When a human joins, the score resets and a fresh two-minute duel begins. The public queue pairs whoever is waiting. There are no private rooms.
 
-**Play bots** lets you pick a rival and a difficulty. Start with **Duelist**. Try **Apprentice** to practise movement or **Knight** and **Revenant** for quicker reactions. The bot learns during a round and forgets at the rematch. Apprentice skips habit learning.
+**Play bots** lets you pick an arena, a rival and a difficulty. Start with **Duelist**. Try **Apprentice** to practise movement or **Knight** and **Revenant** for quicker reactions. The bot learns during a round and forgets at the rematch. Apprentice skips habit learning.
 
 Most rivals circle at mid-range. Use cover to break the orbit, or bait a short push by firing first.
 

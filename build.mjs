@@ -26,9 +26,10 @@ for(const file of (await readdir('audio')).sort()){
  if(process.argv.includes('--standalone'))embedded[key]='data:audio/mpeg;base64,'+bytes.toString('base64')
  }else samples[key]=bytes.toString('base64')
 }
+const arenaImages=await Promise.all(['cathedral','bellfoundry','mourning'].map(async n=>'data:image/jpeg;base64,'+(await readFile('docs/vote/'+n+'.jpg')).toString('base64')))
 const template=await readFile('src/head.html','utf8')
 function page(bg,music,entry){
- const config=JSON.stringify({samples,musicURLs:music,BOLT_RELAY:relay,BOLT_STANDALONE:music===embedded}).replaceAll('<','\\u003c')
+ const config=JSON.stringify({arenaImages,samples,musicURLs:music,BOLT_RELAY:relay,BOLT_STANDALONE:music===embedded}).replaceAll('<','\\u003c')
  return template.replace('url(ART)','url('+bg+')')+'<script>Object.assign(window,'+config+')</script>'+entry+'</body></html>'
 }
 await rm('dist/media',{recursive:true,force:true})

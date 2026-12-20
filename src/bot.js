@@ -26,8 +26,10 @@ for(const k of [-1,1]){
  routes.push(V(0,0,k*22),V(17*k,5.6,0),V(29*k,8.6,0),V(0,19.05,18*k))
  for(const j of [-1,1])routes.push(V(k*10,12.15,j*4),V(k*19,6.5,j*26),V(k*28,3.4,j*15),V(k*13,0,j*12),V(k*4.7,1.65,j*17))
 }
-const nearest=q=>routes.reduce((a,b)=>q.distanceToSquared(a)<q.distanceToSquared(b)?a:b)
-export function controller(level,style,{wall,cast,near,motion,fire,log}){
+const nave=routes
+export function controller(level,style,{wall,cast,near,motion,fire,log,arena}){
+ const routes=arena?.routes?.map(p=>V(...p))||nave
+ const nearest=q=>routes.reduce((a,b)=>q.distanceToSquared(a)<q.distanceToSquared(b)?a:b)
  const [name,delay,spring,turn,spread,predict,skill,learn]=levels[level]
  const [persona,range,aggro,air,cover,patience,trick]=styles[style]
  const habits={dodge:0,high:0,jump:0,rush:0,trigger:0,spacing:14,spawnBoost:0}
@@ -238,7 +240,10 @@ export function controller(level,style,{wall,cast,near,motion,fire,log}){
  }
  }else if(last){
  goal.copy(last.p)
- if(task==='perch')goal.set(a.p.x<0?-10:10,12.15,a.p.z<0?-4:4)
+ if(task==='perch'){
+ const high=routes.filter(p=>p.y>4)
+ goal.copy(high.reduce((a,b)=>a.distanceToSquared(eye)<b.distanceToSquared(eye)?a:b))
+ }
  if(peekAgain&&task==='peek'&&t>peek+.16&&t<until){
  peek=t+.15;until=peek+.3;peekAgain=false
  }

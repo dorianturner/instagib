@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {V,scene,texture,mesh,TAU,cos,sin,pi} from './world'
+import {arenaId,V,scene,texture,mesh,TAU,cos,sin,pi} from './world'
 import {storm} from './court'
 const t={value:0}, pulse={value:-5}, origin={value:V()},burst={value:-5}
 const additive={transparent:true,depthWrite:false,blending:T.AdditiveBlending}
@@ -15,7 +15,7 @@ export function atmosphere(flames){
  for(let i=0;i<(s<.4?4:17);i++)add(x,y,z,2,s)
  }
  for(let f of flames){let p=f.position;fire(p.x,p.y-.25,p.z,1)}
- for(let k of [-1,1]){
+ if(!arenaId.value)for(let k of [-1,1]){
  for(let j of [-1,1]){
  fire(k*11,6.5,j*26,1.35)
  fire(k*23,5.6,j*2.32,.84)
@@ -98,8 +98,8 @@ export function atmosphere(flames){
  float ripple=max(0.,1.-abs(r-(t-pulse)*.68)*40.);
  gl_FragColor=vec4(mix(vec3(.13,.72,1.),vec3(1.,.27,.04),flash),k*(.43+.165*sin(t*2.+r*24.)+flash)+ripple*.76);
  }`}),0,.049,0)
- disc.rotation.x=-pi/2
- for(let j of [-1,1])for(let i=1;i<12;i+=4)
+ disc.rotation.x=-pi/2;disc.visible=!arenaId.value
+ if(!arenaId.value)for(let j of [-1,1])for(let i=1;i<12;i+=4)
  smoke.push([2.5*sin(i*TAU/12),19.6,j*18+2.5*cos(i*TAU/12),.42])
  haze(smoke)
  shafts()
@@ -127,7 +127,7 @@ function haze(smoke){
  add(k*25,21,j*21,21,6,.14,0)
  add(k*9,23,j*25,19,6,.15,0)
  }
- for(let k of [-1,1])for(let j of [-1,1])smoke.push([k*5.685,2.02,j*16.67,.56])
+ if(!arenaId.value)for(let k of [-1,1])for(let j of [-1,1])smoke.push([k*5.685,2.02,j*16.67,.56])
  for(let [x,y,z,s] of smoke)add(x,y+1.55*s,z,1.9*s,3.6*s,.46,1)
  const geom=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1))
  geom.instanceCount=centers.length/3
@@ -177,6 +177,14 @@ function shafts(){
  starts.push(...a);ends.push(...b);props.push(w,opacity,hue)
  }
  for(let s of [-1,1]){
+ if(arenaId.value===2){
+ for(let i=-2;i<=2;i++)shaft([s*17+i,24,s*24],[s*13+i,0,s*2],2.8,.19,0)
+ continue
+ }
+ if(arenaId.value===1){
+ for(let i=-2;i<=2;i++)shaft([s*6+i,26,s*9],[s*14+i,0,s*16],2.1,.14,1)
+ continue
+ }
  for(let j=-2;j<=2;j++){
  let x=j*2.1
  shaft([x,16+cos(j)*3,s*30.6],[x+5,-1,s*6],1.56,.154,j%2)

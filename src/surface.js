@@ -1,9 +1,13 @@
-import {scene,V} from './world'
+import {scene,V,arenaId} from './world'
 import {Raycaster} from 'three'
 // Index the rendered static triangles by horizontal cell for landing and short casts.
-const grid=new Map(),down=V(0,-1,0),rc=new Raycaster(),temp=V(),hit=V()
+let grid
+const grids=[],down=V(0,-1,0),rc=new Raycaster(),temp=V(),hit=V()
 const key=(x,z)=>Math.floor(x)*128+Math.floor(z)
 export function indexStone(){
+ grid=grids[arenaId.value]
+ if(grid)return
+ grid=grids[arenaId.value]=new Map()
  const arch=scene.getObjectByName('masonry')
  for(let m of arch.children){
  let attr=m.geometry.attributes.position,idx=m.geometry.index.array
@@ -23,7 +27,7 @@ export function indexStone(){
 export function support(p,base,step){
  let y=p.y+step+.002
  // A chandelier has a connected load-bearing frame across both rings.
- for(let z of [-18,18])if(y>=19.08&&p.x*p.x+(p.z-z)**2<=7.1)base=Math.max(base,19.08)
+ if(!arenaId.value)for(let z of [-18,18])if(y>=19.08&&p.x*p.x+(p.z-z)**2<=7.1)base=Math.max(base,19.08)
  for(let j=0;j<9;j++){
  let x=p.x+((j%3)-1)*.185,z=p.z+(Math.floor(j/3)-1)*.185
  rc.ray.set(temp.set(x,y,z),down)

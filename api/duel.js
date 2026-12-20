@@ -1,3 +1,4 @@
+import {arenas,validMap,winner} from '../src/arenas.js'
 import http from 'node:http'
 import {WebSocketServer, WebSocket} from 'ws'
 const now=()=>performance.now()
@@ -18,21 +19,54 @@ function place(c,pos,time){
  c.dead=false;c.safe=time+2000;c.next=time;c.lastStamp=-1;c.lastFire=-Infinity;c.hist=Array.from({length:40},()=>({t:-Infinity,p:[0,0,0]}))
  c.hist[0]={t:time,p:pos};c.pos=pos;c.index=0;c.lastArrival=time
 }
+function release(r){
+ clearTimeout(r.timer)
+ both(r,{op:'departed'})
+ for(const c of r.players){c.room=null;c.ws.close(1000)}
+}
+function resolve(r){
+ clearTimeout(r.timer)
+ r.map=winner(r.votes)
+ r.ready=[false,false]
+ both(r,{op:'winner',map:r.map,votes:r.votes})
+ r.timer=setTimeout(()=>release(r),20000)
+}
+function ballot(c,r,m){
+ if(!r.ready){
+ if(m?.op!=='vote'||!validMap(m.map)||r.votes[c.id]===m.map)return
+ r.votes[c.id]=m.map
+ both(r,{op:'ballot',votes:r.votes})
+ if(r.votes.every(validMap))resolve(r)
+ }else if(m?.op==='ready'){
+ r.ready[c.id]=true
+ if(!r.ready.every(Boolean))return
+ clearTimeout(r.timer)
+ if(process.env.VERCEL&&r.players.some(p=>now()-p.connected>160000))return release(r)
+ startRound(r.players,r.map)
+ }
+}
 function finish(r,reason){
  if(r.over)return
  r.over=true;clearTimeout(r.timer)
  both(r,{op:reason,score:r.players.map(p=>p.kills)})
- for(const c of r.players){c.room=null;c.ws.close(1000)}
+ if(reason==='end'&&r.players.every(p=>p.canVote)){
+ r.votes=[null,null]
+ r.timer=setTimeout(()=>resolve(r),16000)
+ }else for(const c of r.players){c.room=null;c.ws.close(1000)}
 }
 function join(c){
  if(c.room||waiting===c)return
  if(!waiting||waiting.ws.readyState!==1){waiting=c;send(c,{op:'queue'});return}
- const start=now()+1300,players=[waiting,c],r={players,start}
+ const players=[waiting,c]
  waiting=null
+ startRound(players,players.every(p=>p.canVote)?winner(players.map(p=>p.preferred)):0)
+}
+function startRound(players,map){
+ const start=now()+1300,r={players,start,map}
  players.forEach((p,id)=>{
  p.room=r;p.id=id;p.kills=0
- place(p,[0,0,id?-22:22],start)
- send(p,{op:'match',id,start})
+ place(p,arenas[map].starts[id],start)
+ send(p,{op:'match',id,start,map})
  })
  r.timer=setTimeout(()=>finish(r,'end'),121300)
 }
@@ -44,7 +78,8 @@ function receive(c,data,binary){
  let m
  try{m=JSON.parse(data)}catch{return}
  if(m?.op==='ping'&&Number.isFinite(m.at))return send(c,{op:'pong',at:m.at,t})
- if(m?.op==='join'&&!c.room){c.modern=m.version===2;return join(c)}
+ if(m?.op==='join'&&!c.room){c.canVote=m.version===3;c.modern=c.canVote||m.version===2;c.preferred=validMap(m.map)?m.map:null;return join(c)}
+ if(r?.over)return ballot(c,r,m)
  if(r&&m?.op==='chat'&&typeof m.text==='string'){
  if(t<(c.nextChat||0))return
  const text=m.text.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,140)
@@ -54,7 +89,7 @@ function receive(c,data,binary){
  if(!r||t<r.start||t>=r.start+120000)return
  const foe=r.players[1-c.id]
  if(m?.op==='spawn'&&c.dead&&t>=c.revive){
- const positions=[[0,0,22],[0,0,-22],[18,5.6,0],[-18,5.6,0],[10,12.15,-4],[-10,12.15,4],[28,3.4,15],[-28,3.4,-15]]
+ const positions=[...arenas[r.map].starts,...arenas[r.map].spawns]
  const pool=positions.filter(p=>Math.hypot(p[0]-foe.pos[0],p[2]-foe.pos[2])>15)
  place(c,pool[Math.floor(Math.random()*pool.length)],t)
  both(r,{op:'spawn',id:c.id,p:c.pos,t})
@@ -73,7 +108,7 @@ function receive(c,data,binary){
  if(c.kills>=20)finish(r,'end')
  return
  }
- if(!r||data.length!==36||c.dead||t<r.start)return
+ if(!r||r.over||data.length!==36||c.dead||t<r.start)return
  // Read the binary packet in place and reuse all 40 history slots.
  const x=data.readFloatLE(4),y=data.readFloatLE(8),z=data.readFloatLE(12)
  const vx=data.readFloatLE(16),vy=data.readFloatLE(20),vz=data.readFloatLE(24)
@@ -94,7 +129,7 @@ function receive(c,data,binary){
  }
 }
 hub.on('connection',ws=>{
- const c={ws,window:now(),packets:0}
+ const c={ws,connected:now(),window:now(),packets:0}
  // Recycle waiting sockets while there is still time for an entire duel.
  const refresh=process.env.VERCEL?setTimeout(()=>{if(!c.room)ws.close(1012)},148000):null
  ws.alive=true;ws.on('pong',()=>ws.alive=true)
@@ -103,7 +138,8 @@ hub.on('connection',ws=>{
  ws.on('close',()=>{
  clearTimeout(refresh)
  if(waiting===c)waiting=null
- if(c.room)finish(c.room,'left')
+ if(c.room?.over)release(c.room)
+ else if(c.room)finish(c.room,'left')
  })
 })
 setInterval(()=>{for(const ws of hub.clients){

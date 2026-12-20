@@ -1,6 +1,6 @@
 import {Raycaster,Matrix4,Ray,Vector3} from 'three'
 import {support,castStone} from './surface'
-import {V,blocks,clamp} from './world'
+import {V,blocks,clamp,arenaId} from './world'
 // Intersect the rounded footprint at a given offset along one axis.
 function inset(b,axis,q){
  const r=b.radius
@@ -21,6 +21,10 @@ export function floor(p,r=.25){
 export function wall(p,d){
  let t=d.y<0?-p.y/d.y:100
  t=Math.min(t,100)
+ if(arenaId.value===1){
+ const a=d.x*d.x+d.z*d.z,b=p.x*d.x+p.z*d.z
+ if(a>.0001)t=Math.min(t,(Math.sqrt(Math.max(0,b*b+a*(29*29-p.x*p.x-p.z*p.z)))-b)/a)
+ }
  for(let b of blocks){
  let ax=(b.x0-p.x)/(d.x||1e-12),bx=(b.x1-p.x)/(d.x||1e-12)
  let ay=(b.y0-p.y)/(d.y||1e-12),by=(b.y1-p.y)/(d.y||1e-12)
@@ -89,6 +93,12 @@ export function intersect(p,d,a,limit=Infinity,radius=boltRadius){
  }
  return t
 }
+// Signed edge distance for both mirrored sectors of a gallery.
+// The inner edge is circular and the two ends are radial cuts.
+function gallery(p,upper){
+ const angle=upper?1.27:.37
+ return Math.min(Math.hypot(p.x,p.z)-(upper?21.4:19.9),Math.abs(p.z)*Math.cos(angle)-Math.abs(p.x)*Math.sin(angle))
+}
 const r=.25,head=1.51
 export function motion(a,wish,jump,boost,dt){
  let {p,v}=a,old=p.y,ground=a.ground,speed=Math.hypot(v.x,v.z),moving=wish.lengthSq()>.01
@@ -110,7 +120,21 @@ export function motion(a,wish,jump,boost,dt){
  for(let axis of ['x','z']){
  let other=axis==='x'?'z':'x',delta=v[axis]*dt,lo=axis+'0',hi=axis+'1',side0=other+'0',side1=other+'1'
  if(!delta)continue
+ const before=p[axis]
  p[axis]+=delta
+ if(arenaId.value===1&&p.y+head>3.92&&p.y<8){
+ const upper=p.y>=4.999
+ const rise=(upper?8:5)-p.y
+ if(gallery(p,upper)>-r){
+ if(a.ground&&v.y<=0&&rise<.555)p.y+=rise
+ else{
+ const after=gallery(p,upper)
+ p[axis]=before
+ if(after>gallery(p,upper)){v[axis]=0;a.blocked=true;continue}
+ p[axis]+=delta
+ }
+ }
+ }
  for(let b of blocks){
  if(p.y>=b.y1-.001||p.y+head<=b.y0+.001||p[other]+r<=b[side0]+.00001||p[other]-r>=b[side1]-.00001||p[axis]+r<=b[lo]||p[axis]-r>=b[hi])continue
  let pad=inset(b,other,p[other])
@@ -121,7 +145,19 @@ export function motion(a,wish,jump,boost,dt){
  }
  }
  p.x=clamp(p.x,-35.72,35.72);p.z=clamp(p.z,-30.72,30.72)
+ if(arenaId.value===1){
+ const radius=Math.hypot(p.x,p.z)
+ if(radius>28.7){
+ const x=p.x/radius,z=p.z/radius,out=Math.max(0,v.x*x+v.z*z)
+ p.x=x*28.7;p.z=z*28.7;v.x-=out*x;v.z-=out*z;a.blocked=true
+ }
+ }
  let bottom=floor(p,r-.0001),top=25.42
+ if(arenaId.value===1&&gallery(p,false)>-r){
+ if(p.y+head<=3.921)top=3.92-head
+ if(p.y>=4.999)bottom=Math.max(bottom,5)
+ if(p.y>=7.999&&gallery(p,true)>-r)bottom=8
+ }
  for(let b of blocks)if(b.y0>p.y+head-.002&&overlaps(b,p,r))top=Math.min(top,b.y0-head)
  if(v.y<=0)bottom=support(p,bottom,a.ground?.45:0);v.y-=32*dt;p.y+=dt*v.y
  if(p.y>top){p.y=top;v.y=Math.min(0,v.y)}
