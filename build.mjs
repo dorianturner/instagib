@@ -18,7 +18,8 @@ const image=await readFile('art.webp')
 const art=asset('art.webp',image)
 const js=asset('game.js',script)
 for(const file of (await readdir('audio')).sort()){
- if(['crossbow.mp3','creak_1.mp3'].includes(file))continue
+ // Never package the retired squeak or original shot.
+ if(file==='creak_1.mp3'||file==='crossbow.mp3')continue
  if(!file.endsWith('.mp3'))throw Error('Expected MP3 audio: '+file)
  const key=file.slice(0,-4),bytes=await readFile('audio/'+file)
  if(['brightday','confess','delfino','gravity','proceed','rightnow','somuch','still','voyager','you'].includes(key)){

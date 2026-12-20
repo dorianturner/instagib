@@ -153,16 +153,20 @@ function finish(map){
  vec3 pattern=vec3(0.);
  if(mask>0.&&wp.y<21.)pattern=textureGrad(glassLight,pane+.5,dPaneX,dPaneY).rgb*mask;
  float flicker=.95+.065*sin(clock*8.+p.z)+.045*sin(clock*13.+p.x);
- bloom*=flicker;
+ float cloud=.86+.14*sin(clock*.31+wp.x*.102+wp.z*.07);
+ float shelter=(1.-smoothstep(3.,7.,wp.y))*smoothstep(15.,23.,length(p.xz));
+ bloom*=flicker*1.36;
+ ray*=cloud;window*=cloud;
+ outgoingLight*=1.-.34*shelter;
  outgoingLight*=vec3(.44,.62,.99)*(.55+.45*smoothstep(0.,1.,p.y)+ray*.87)+vec3(.25,.66,1.)*window+vec3(1.,.32,.053)*bloom;
  outgoingLight+=vec3(.009,.027,.052)*ray+vec3(.005,.02,.032)*window;
- outgoingLight+=(1.-smoothstep(12.,21.,wp.y))*pattern*(.105+.32*diffuseColor.rgb)*(.18+.82*abs(N.y));
+ outgoingLight+=(1.-smoothstep(12.,21.,wp.y))*pattern*cloud*(.16+.43*diffuseColor.rgb)*(.18+.82*abs(N.y));
  outgoingLight+=vec3(.14,.32,.55)*gloss*(.28+ray)*diffuseColor.r;
  outgoingLight+=vec3(.036,.082,.15)*pow(1.-max(0.,dot(N,E)),4.)*max(0.,dot(N,L));
  float upper=smoothstep(9.,23.,wp.y);
  vec2 shaft=vec2(min(abs(p.x-10.),abs(p.x-26.)),abs(p.z-17.));
  float shade=.15+.61*window+2.6/(4.+dot(shaft,shaft));
- outgoingLight+=storm*upper*vec3(.12,.22,.395)*shade*(.64+.36*abs(N.z));
+ outgoingLight+=storm*(.22+.78*upper)*(arenaId>.5&&arenaId<1.5?vec3(.59,.17,.018):vec3(.12,.22,.395))*shade*(.64+.36*abs(N.z));
  if(abs(N.y)<.65){
  // Vertical capillary streaks and soot under the gallery lip.
  vec2 wallUV=vec2(wp.x+wp.z,wp.y);
@@ -315,10 +319,25 @@ function torch(x,y,z){
  flames.push({position:V(x,y+.29,z)})
  
 }
+// The lower hem moves independently of the rigid gilded mounts.
+const hem=new T.MeshStandardMaterial({color:0x741127,side:T.DoubleSide})
+hem.onBeforeCompile=s=>{
+ s.uniforms.clock=clock
+ s.vertexShader='uniform float clock;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+ #include <begin_vertex>
+ float wave=sin(clock*2.3+position.x+position.z+uv.y*4.);
+ transformed+=normal*(.06+.16*wave)*(1.-uv.y);
+ transformed.y+=.09*wave*(1.-uv.y);
+ `)
+}
 function banner(x,z,y,ang=0){
  let g=group(arch);g.position.set(x,y,z);g.rotation.y=ang
- box(g,0x721728,0,0,0,1.36,4,.07)
- for(let k of [-1,1])box(g,brass,.58*k,0,.06,.048,4,.04)
+ box(g,0x721728,0,.31,0,1.36,3.38,.07)
+ const cloth=new T.PlaneGeometry(1.36,1.1,20,5),pos=cloth.attributes.position
+ for(let i=0;i<21;i++)pos.setY(105+i,-.36-.23*Math.abs(sin(i*1.34))-(i%5===0?.19:0))
+ mesh(g,cloth,hem,0,-1.86,0)
+
+ for(let k of [-1,1])box(g,brass,.58*k,.31,.06,.048,3.38,.04)
  box(g,brass,0,.19,.08,.07,2,.04)
  let q=box(g,brass,0,.4,.07,.55,.55,.04);q.rotation.z=pi/4
  ring(g,brass,0,.4,.09,.47,.04,false,true)
@@ -351,6 +370,23 @@ function glass(){
 }
 const stained=glass()
 stained.userData.kind='glass'
+// Brief distant silhouettes crossing the light beyond the rose windows.
+stained.onBeforeCompile=s=>{
+ s.uniforms.clock=clock
+ s.fragmentShader='uniform float clock;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+ float fly=mod(clock+3.,32.)-12.;
+ if(abs(fly)<2.){
+ for(int i=0;i<3;i++){
+ float j=float(i);
+ vec2 q=vMapUv-vec2(.5+.42*fly-.089*j,.66+.055*sin(j*4.+fly));
+ float wing=abs(q.x)*32.;
+ float curve=wing*(.024*sin(clock*13.+j)-.013*wing);
+ float bird=1.-smoothstep(.002,.007,abs(q.y-curve)+.006*wing);
+ outgoingLight*=1.-bird*.94;
+ }
+ }
+ #include <opaque_fragment>`)
+}
 for(const c of [0xffaf52,0xffefb4,0xff8739,0xffdc7a,0xf98032,0xff7121,0xffdb7e])mat(c,false).userData.kind='glass'
 for(const c of [brass,black,0xb5a99b])mat(c).userData.kind='metal'
 const oak=mat(0x533024)
@@ -535,6 +571,14 @@ function bellfoundry(){
  const bronze=new T.MeshStandardMaterial({color:0xbe6834,metalness:.52,roughness:.38})
  const fire=mat(0xff7121,false),hot=mat(0xffdb7e,false)
  bronze.userData.kind='metal'
+ const links=bronze.clone()
+ links.onBeforeCompile=s=>{
+ s.uniforms.clock=clock
+ s.vertexShader='uniform float clock;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+ #include <begin_vertex>
+ transformed.xz+=vec2(.065,.045)*sin(clock*1.42+position.x*.07)*sin((position.y-10.)*.19);
+ `)
+ }
  curved(29.1,30.2,0,27,0,TAU,wall)
  for(let h of [1,10,10.42,21,24,25])ring(arch,h===10?bronze:trim,0,h,0,29,.24,true,true)
  for(let i=0;i<24;i++){
@@ -602,7 +646,7 @@ function bellfoundry(){
  for(let i=0;i<4;i++){
  const a=i*pi/2
  for(let j=0;j<17;j++){
- const q=ring(arch,bronze,sin(a)*(1.55+j*.31),10+j*.93,cos(a)*(1.55+j*.31),.39,.095,false,true)
+ const q=ring(arch,links,sin(a)*(1.55+j*.31),10+j*.93,cos(a)*(1.55+j*.31),.39,.095,false,true)
  q.scale.y=1.64;q.rotation.set(.31,a,0);q.rotateY(j%2*pi/2)
  }
  }
@@ -617,6 +661,25 @@ function mourning(){
  const jade=mat(0x76ffe2,false),silver=0xb5a99b
  const pool=new T.MeshStandardMaterial({color:0x126c75,roughness:.13,metalness:.42})
  pool.userData.kind='water'
+ // Reflect the rose glass in the basin without rendering a second camera.
+ pool.onBeforeCompile=s=>{
+ Object.assign(s.uniforms,{clock,storm,roseGlass:{value:stained.map},ripples:{value:muck}})
+ s.vertexShader='varying vec3 basin;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n basin=position;')
+ s.fragmentShader='varying vec3 basin; uniform float clock,storm;uniform sampler2D roseGlass,ripples;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+ vec3 eye=normalize(cameraPosition-basin);
+ vec2 st=basin.xz/14.;
+ vec2 swell=texture2D(ripples,fract(st+clock*vec2(.009,.017))).rg
+           +texture2D(ripples,fract(st.yx*.7-clock*vec2(.019,.012))).gr-1.;
+ vec3 reflected=reflect(-eye,normalize(vec3(swell.x*.23,1.,swell.y*.23)));
+ float z=sign(reflected.z)*14.6;
+ vec2 uv=(basin.xy+reflected.xy*(z-basin.z)/(reflected.z+.0001)-vec2(0.,16.7))/10.;
+ vec3 pane=texture2D(roseGlass,clamp(uv+.5,.0,1.),1.).rgb*(1.-smoothstep(.42,.51,length(uv)));
+ float edge=abs(length(basin.xz-sign(basin.x)*vec2(16.,6.))-3.62);
+ float sheen=pow(1.-max(0.,eye.y),3.);
+ outgoingLight=outgoingLight*.35+vec3(.025,.092,.11)*(.46+swell.x+.67*storm+sheen)
+ +pane*(.33+sheen)+vec3(.046,.34,.28)*(.13+swell.y*.24)/(edge+.34);
+ #include <opaque_fragment>`)
+ }
  const pale=stained.clone();pale.color.setHex(0x83ffed)
  for(const s of [-1,1]){
  // Offset enclosures joined by a low arch and two open flanks.

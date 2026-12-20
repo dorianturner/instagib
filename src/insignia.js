@@ -1,14 +1,7 @@
-// Bake the distressed metal relief once. The HUD only composites cached canvases.
+import {descriptions} from './medals'
 const designs={
- 'Headshot':['skull',1,'red'],'Midair':['wing',0,'blue'],'Longshot':['eye',2,'blue'],
- 'Crotch Shot':['crack',0,'red'],'Dogfight':['bows',2,'red'],'Grounded':['broken',0,'blue'],
- 'Point Blank':['helm',0,'red'],'Flickshot':['knife',1,'blue'],'Revenge':['snake',0,'green'],
- 'Kingslayer':['crown',3,'red'],'Untouchable':['shield',2,'blue'],'Thread the Needle':['needle',2,'green'],
- 'Hypersonic':['fast',1,'red'],'Quicksilver':['drop',1,'blue'],'Reversal':['swords',1,'green'],
- 'Last Rites':['cross',2,'red'],'The Inquisitor':['skull',3,'green'],
- 'Bloodlust':['fang',0,'red'],'Unholy':['halo',1,'green'],'Merciless':['axes',1,'red'],
- 'Slaughter':['horn',2,'red'],'Apocalypse':['star',2,'red'],'Godlike':['eye',3,'green'],
- 'Immortal':['angel',3,'blue'],'Perfect':['rose',3,'red']
+ Headshot:['skull',1,'red'],Crotchshot:['crack',0,'red'],
+ Longshot:['eye',2,'blue'],Flickshot:['knife',1,'blue'],Killstreak:['crown',3,'red']
 }
 const cache=new Map()
 const metal=[
@@ -231,7 +224,7 @@ export function paintMedals(c,now,width,height,announce){
  const item=queue.shift()
  item.at=now;visible.unshift(item)
  announce(item.name,item.index)
- next=now+.44
+ next=now+.38
  }
  while(visible.length&&now-visible.at(-1).at>1.55)visible.pop()
  if(!visible.length)return
@@ -266,7 +259,11 @@ export function recap(counts,container){
  for(const [name,total] of counts){
  const item=document.createElement('span'),art=document.createElement('canvas')
  item.style.setProperty('--delay',Math.min(i++*58,650)+'ms')
- item.title=name+' × '+total;item.setAttribute('aria-label',item.title)
+ item.tabIndex=0
+ const tip=document.createElement('strong'),detail=document.createElement('small')
+ tip.textContent=name+' × '+total;detail.textContent=descriptions[name]
+ tip.append(detail);item.append(tip)
+ item.setAttribute('aria-label',name+' × '+total+'. '+descriptions[name])
  art.width=art.height=128;const ctx=art.getContext("2d");ctx.imageSmoothingQuality="high";ctx.drawImage(icon(name),0,0,128,128)
  const n=document.createElement('b');n.textContent=total
  item.append(art,n);container.append(item)

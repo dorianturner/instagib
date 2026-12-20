@@ -65,9 +65,6 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:12px;t
 #customize{border-block:1px solid #8d583d;padding:.36em 0}
 article:has(#setup:not([hidden])) nav{display:none}
 #setup{background:#0d080ab8;padding:1vw;border-block:1px solid #ae7842;animation:rise .23s ease}
-#ranks{display:grid;grid-template-columns:1fr 1fr;gap:4px}
-#ranks button{font-size:clamp(17px,1.55vw,29px);width:100%;padding:.32em 0;margin:0;color:#bcaa93}
-#ranks [aria-pressed=true]{background:linear-gradient(90deg,transparent,#902219bf,transparent);color:#fff2bb;border-block:1px solid #c48249}
 #opponent{display:grid;grid-template-columns:15% 1fr 15%;align-items:center;margin:2vh 0}
 #opponent button{font:34px Georgia;width:100%;padding:0}
 #botName{font-weight:400;font-size:clamp(25px,2.55vw,46px);line-height:1.15}
@@ -87,6 +84,14 @@ article:has(#setup:not([hidden])) nav{display:none}
 }
 @media(min-aspect-ratio:21/9){main:after{background:linear-gradient(90deg,#10071164,#0e0614b8 23%,transparent 56%)}}
 #collection{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;margin:auto}
+#collection span{cursor:help;outline:none}
+#collection span:is(:hover,:focus-visible){z-index:2}
+#collection strong{position:absolute;bottom:calc(100% + 12px);left:50%;transform:translate(-50%,6px);opacity:0;pointer-events:none;transition:opacity .14s,transform .19s;background:linear-gradient(#251911,#0e0909);color:#ffdf9e;border:1px solid #976835;box-shadow:0 5px 14px #000c;padding:6px 10px;width:min(214px,76vw);font:21px BoltDigits,Georgia}
+#collection small{display:block;font:14px Georgia;color:#e8dac9}
+#collection canvas{transition:transform .23s cubic-bezier(.2,1.8,.4,1),filter .17s}
+#collection span:is(:hover,:focus-visible) canvas{transform:translateY(-7px) scale(1.16);filter:brightness(1.32) drop-shadow(0 4px 7px #f3893766)}
+#collection span:is(:hover,:focus-visible) strong{opacity:1;transform:translate(-50%,0)}
+@media(max-width:520px){#collection span:first-child strong{left:0;translate:45%}#collection span:last-child:not(:first-child) strong{left:100%;translate:-45%}}
 #collection:empty{display:none}
 #collection span{position:relative;animation:mint .32s backwards;animation-delay:var(--delay)}
 #collection canvas{position:static;display:block;width:clamp(32px,7vh,64px);height:auto}
@@ -112,7 +117,6 @@ article:has(#setup:not([hidden])) nav{display:none}
 <svg viewBox="0 0 400 50" fill="none" stroke="#f2b971"><path d="M0 24H152L188 16L200 4L212 16L248 24H400M104 29H161L192 25L200 48L208 25L239 29H296M170 13L200 24L230 13M200 4V48"/><path d="M200 13L206 23L200 36L194 23Z" fill="#f05320"/></svg>
 <nav><b id=tag></b><button id=find>Find match</button><button id=start>Play bots</button><button id=settings>Settings</button><button id=controls>Controls</button><button id=home hidden>Main menu</button><small id=note></small></nav>
 <div id=setup hidden>
-<div id=ranks aria-label="Difficulty"></div>
 <div id=opponent><button id=prevBot aria-label="Previous opponent">‹</button><div><strong id=botName></strong><small id=style></small></div><button id=nextBot aria-label="Next opponent">›</button></div>
 <select id=mapPicker aria-label="Arena"></select><button id=fight>Start duel</button><button id=cancelBot>Back</button></div>
 <div id=options hidden><section id=guide><kbd>W A S D</kbd>Move<kbd>Space</kbd>Jump / Respawn<kbd>Right click</kbd>Rocket jump<kbd>Left Shift</kbd>Zoom<kbd>Left click</kbd>Fire / Respawn<kbd>R / Esc</kbd>Bot restart / Menu<kbd>M / N</kbd>Mute / Next track<kbd>F</kbd>Flourish<kbd>Enter</kbd>Duel chat</section>

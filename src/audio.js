@@ -1,3 +1,4 @@
+import {acoustics,echo,silence} from './room'
 const get=id=>document.getElementById(id),buf={},songs=['you','gravity','rightnow','confess','delfino','still','somuch','proceed','brightday','voyager'],titles=['Oppidan / You and I','Oppidan / Gravity','LNRT / Right Now','Disclosure / Confess to Me','Oppidan / Delfino Square','GLM-RST / Still Love You (Slowed)','Gramatik / So Much for Love','GRiZMATiK / As We Proceed','Gramatik / A Bright Day (Phat Cut)','Gramatik / Voyager Twins']
 let duck,timer,ac,out,killBus,deathBus,muted=false,index=-1
 const track=new Audio()
@@ -21,7 +22,8 @@ if(window.musicURLs.you)nextSong()
 else {get('song').hidden=true;get('music').parentElement.hidden=true}
 track.onended=nextSong
 get('song').onclick=()=>window.musicURLs.you&&nextSong()
-function levels(){track.volume=muted?0:get('music').value*.006;if(out)for(const bus of [out,killBus,deathBus])bus.gain.value=get('fx').value*.014}
+let awardBus
+function levels(){track.volume=muted?0:get('music').value*.006;if(out)for(const bus of [out,killBus,deathBus,awardBus])bus.gain.value=get('fx').value*.014}
 get('music').oninput=get('fx').oninput=levels
 export function toggle(){muted=!muted;levels()}
 // Trim decoded PCM, including codec padding. Keep a 2 ms lead-in with a
@@ -63,7 +65,8 @@ function prime(){
  input.connect(ac.createDynamicsCompressor()).connect(trim).connect(sum)
  return input
  }
- out=bus(0);killBus=bus(3);deathBus=bus(-3)
+ out=bus(0);killBus=bus(3);deathBus=bus(-3);awardBus=bus(4)
+ acoustics(ac,buf,out)
  for(let k of Object.keys(window.samples))if(!songs.includes(k)){
  let raw=Uint8Array.from(atob(window.samples[k]),s=>s.charCodeAt(0))
  ac.decodeAudioData(raw.buffer).then(b=>buf[k]=trimHit(k,b)).catch(e=>console.error(k,e))
@@ -75,13 +78,12 @@ function prime(){
  for(const event of ['pointerdown','keydown'])document.addEventListener(event,playMusic,true)
  export function start(){clearTimeout(timer);levels();ac.resume();playMusic()
 }
-export function stop(finish=false){clearTimeout(timer);if(finish)timer=setTimeout(()=>ac?.suspend(),1100);else ac?.suspend()}
+export function stop(finish=false){silence();clearTimeout(timer);if(finish)timer=setTimeout(()=>ac?.suspend(),1100);else ac?.suspend()}
 const clips={
  revive:[['revive',.82,1]],
  // Lead with string snap, then the mechanism, low impact and a short room reflection.
  shot:[['longbow',1.05,1],['heavy',.58,1.12,.002],['impactPunch_heavy',.44,.76],['longbow',.16,.87,.074]],
- flyby:[['flyby',.76,1]],stone:[['impactMining',.15,1.12,.045]],
- enemy:[['longbow',.34,1],['heavy',.19,1.12,.002]],
+ flyby:[['flyby',.76,1]],
  hit:[['normal',1,1]],head:[['head',1.5,1],['impactPunch_heavy',1.14,.72],['impactGlass_medium',.65,1.36,.04]],
  jump:[['footstep_concrete',.34,1.12]],land:[['impactSoft_heavy',.55,1.1]],boost:[['dash',1.27,.9],['cloth_2',.62,1.14]],death:[['death',1,1]]
 }
@@ -92,37 +94,32 @@ export function sound(id,pan=0,strength=1){
  let b=ac.createBufferSource(),g=ac.createGain(),p=ac.createStereoPanner()
  b.buffer=buf[key];b.playbackRate.value=rate;g.gain.value=vol*strength;p.pan.value=pan
  b.start(ac.currentTime+delay)
+ if(id==='shot'||id==='land'||id==='boost')echo(g)
  b.connect(p).connect(g).connect(id==='death'?deathBus:(id==='head'||id==='hit')?killBus:out)
  }
 }
 if(location.hash==='#inspect')window.mix=()=>[track.currentTime,index,Object.keys(buf)]
 
-// Use the Web Audio clock for the accents so HUD frame pacing never
-// changes their rhythm. Keep the original hit transient clear.
-const cues={
- Headshot:['metal_latch',1.38],Midair:['cloth_2',1.46],Longshot:['impactMining',.79],
- 'Crotch Shot':['metal_latch',.63],Dogfight:['metal_latch',1.12],Grounded:['cloth_2',.8],
- 'Point Blank':['impactPunch_heavy',.9],Flickshot:['dash',1.68],Revenge:['heavy',.73],
- Kingslayer:['impactMining',.61],Untouchable:['impactGlass_medium',1.43],
- 'Thread the Needle':['metal_click',1.8]
-}
+// A hard pawl, a heavier second detent and a pitched steel tail.
+const intervals=[0,4,7,12,16]
 export function reward(names,summary=false,index=0){
  if(!names.length||ac.state!=='running')return
- const n=Math.min(names.length,summary?6:8)
- const time=ac.currentTime+(summary?.045:0)
- function play(key,vol,rate,when){
+ const time=ac.currentTime
+ function play(key,vol,rate,when,length){
  if(!buf[key])return
  const source=ac.createBufferSource(),gain=ac.createGain()
  source.buffer=buf[key];source.playbackRate.value=rate
  gain.gain.setValueAtTime(vol,when)
- gain.gain.exponentialRampToValueAtTime(.0001,when+.19)
- source.connect(gain).connect(out);source.start(when);source.stop(when+.2)
+ gain.gain.setValueAtTime(vol,when+length*.4)
+ gain.gain.exponentialRampToValueAtTime(.0001,when+length)
+ source.connect(gain).connect(awardBus);source.start(when);source.stop(when+length+.01)
  }
- for(let i=0;i<n;i++){
- const at=time+i*.075,pitch=2**(Math.min(6,index+i)/12)
- play('metal_click',summary?.33:.56,pitch,at)
- const [key,rate]=cues[names[i]]||['metal_latch',.92]
- if(!summary)play(key,index?.2:.29,rate*pitch,at)
- }
-
+ names.forEach((name,i)=>{
+ const at=time+i*.132,pitch=2**(intervals[Math.min(4,index+i)]/12)
+ const level=summary?.42:1
+ play('metal_click',2.4*level,pitch,at,.13)
+ play('metal_latch',1.06*level,.84*pitch,at+.023,.19)
+ play('metal_strike',.88*level,.78*pitch,at+.052,.31)
+ if(!summary)play('metal_press',name==='Killstreak'?.92:.58,.7*pitch,at+.034,.24)
+ })
 }

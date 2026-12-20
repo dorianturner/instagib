@@ -11,6 +11,18 @@ export const levels=[
  ['Knight',.19,19,8,.24,.88,.78,.49],
  ['Revenant',.15,24,10,.16,.94,.96,.66]
 ]
+// Share one continuous estimate across opponents and rematches in this session.
+// A player kill adds .45 of a step, a death removes .55. Equilibrium is 55%.
+export function adaptiveSkill(){
+ let rating=1,rounds=0
+ return {
+   get rating(){return rating},
+   record(playerKill){
+     const step=.19+.24*Math.exp(-rounds++/9)
+     rating=clamp(rating+step*(Number(playerKill)-.55),0,3)
+   }
+ }
+}
 export const styles=[
  // name, spacing, aggression, air, cover, patience, feints, trim
  ['Maw',14,1,.45,.22,.25,.23,0xff3c37],
@@ -27,10 +39,20 @@ for(const k of [-1,1]){
  for(const j of [-1,1])routes.push(V(k*10,12.15,j*4),V(k*19,6.5,j*26),V(k*28,3.4,j*15),V(k*13,0,j*12),V(k*4.7,1.65,j*17))
 }
 const nave=routes
-export function controller(level,style,{wall,cast,near,motion,fire,log,arena,warmup=false}){
+export function controller(level,style,{wall,cast,near,motion,fire,log,arena,warmup=false,difficulty}){
  const routes=arena?.routes?.map(p=>V(...p))||nave
  const nearest=q=>routes.reduce((a,b)=>q.distanceToSquared(a)<q.distanceToSquared(b)?a:b)
- const [name,delay,spring,turn,spread,predict,skill,learn]=levels[level]
+ let [name,delay,spring,turn,spread,predict,skill,learn]=levels[level]
+ function tune(){
+ if(!difficulty)return
+ const value=difficulty.rating,i=Math.min(2,Math.floor(value))
+ const a=levels[i],b=levels[i+1]
+ const mix=k=>a[k]+(b[k]-a[k])*(value-i)
+ name='Adaptive'
+ delay=mix(1);spring=mix(2);turn=mix(3);spread=mix(4)
+ predict=mix(5);skill=mix(6);learn=mix(7)
+ }
+ tune()
  const [persona,range,aggro,air,cover,patience,trick]=styles[style]
  const habits={dodge:0,high:0,jump:0,rush:0,trigger:0,spacing:14,spawnBoost:0}
  const heat=new Map(),avoid=new Map()
@@ -52,6 +74,7 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  learnFrom('spawnBoost',0);spawnAt=scan=t;last=noise=post=commit=null;seen=false;obs=[];heard=[];contact=-100;until=ready=0;task='search';route=null
  }
  function result(won,a,t){
+ if(difficulty){difficulty.record(!won);tune()}
  streak=won?Math.max(1,streak+1):Math.min(-1,streak-1)
  mood=clamp(mood*.55+(won?.52:-.52),-1,1)
  if(!won){

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
-import {controller,levels,styles} from '../src/bot.js'
+import {controller,levels,styles,adaptiveSkill} from '../src/bot.js'
 const V=(...p)=>new Vector3(...p)
 function run(level,style,hidden=false,shift=false,behind=false){
  let seed=44
@@ -90,3 +90,14 @@ try{
  assert.ok(mid>720&&lateral>640&&shots>1,JSON.stringify({mid,lateral,shots}))
  console.log('Mid-range orbit and moving shots passed')
 }finally{Math.random=original}
+
+const d=adaptiveSkill()
+assert.equal(d.rating,1)
+for(let i=0;i<25;i++)d.record(true)
+assert.equal(d.rating,3)
+for(let i=0;i<40;i++)d.record(false)
+assert.equal(d.rating,0)
+for(let i=0;i<10;i++)d.record(true)
+const target=d.rating
+for(let i=0;i<20;i++)d.record(i%2===0||i===19)
+assert.ok(Math.abs(d.rating-target)<.01)

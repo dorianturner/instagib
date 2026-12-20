@@ -9,7 +9,7 @@ assert.deepEqual(Object.keys(config.musicURLs).sort(),['brightday','confess','de
 for(const name of ['death','normal','head','longbow','heavy','flyby'])assert.ok(config.samples[name])
 for(const name of ['crossbow','creak_1'])assert.equal(config.samples[name],undefined)
 assert.equal(config.samples.flyby,await readFile('audio/flyby.mp3','base64'))
-for(const k of ['metal_latch','metal_click'])assert.ok(config.samples[k])
+for(const k of ['metal_latch','metal_click','metal_press','metal_strike','draft','rain','stream','furnace','splash','drip','thunder','mail'])assert.ok(config.samples[k])
 assert.equal(config.samples.revive,await readFile('audio/revive.mp3','base64'))
 assert.equal(config.samples.death,await readFile('audio/death.mp3','base64'))
 server.listen(0,'127.0.0.1')

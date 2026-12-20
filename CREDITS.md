@@ -23,4 +23,15 @@ Kenney Impact Sounds is CC0. See licenses/Kenney.txt. Three.js is distributed un
 Longbow layer (CC0, Freesound high-quality MP3 previews)
 * Longbow Release 1 by saturdaysoundguy, https://freesound.org/people/saturdaysoundguy/sounds/394178/ (lead-in trimmed during decoding)
 
-Unused crossbow sample, creak, latch and click are retained in source only.
+## Arena recordings
+
+Edited to mono MP3, gain adjusted and mixed at variable playback speeds. The wind layer is filtered rain. Weather adaptations retain CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/ . CC BY 3.0 terms are at https://creativecommons.org/licenses/by/3.0/ .
+
+- Rain and draft — inchadney, https://freesound.org/people/inchadney/sounds/58835/ via VoxeLibre mcl_weather, CC BY-SA 3.0.
+- Thunder — hantorio, https://freesound.org/people/hantorio/sounds/121945/ via VoxeLibre lightning, CC BY-SA.
+- Mail — artisticdude, https://opengameart.org/content/rpg-sound-pack via VoxeLibre mcl_armor, CC0.
+- Drip — VoxeLibre mcl_dripping, CC0. Sources https://github.com/VoxeLibre/VoxeLibre/tree/master/mods
+- Furnace — Dynamicell, https://freesound.org/people/Dynamicell/sounds/17548/ CC BY 3.0.
+- Splash — AGFX, https://freesound.org/people/AGFX/packs/1253/ CC BY 3.0, cropped and faded.
+- Stream — Yuval, CC0. Stream, splash and furnace via https://github.com/luanti-org/minetest_game/tree/master/mods
+- Press and strike — Kenney Impact Sounds, CC0.

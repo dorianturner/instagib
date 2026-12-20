@@ -20,7 +20,7 @@
 </tr>
 <tr>
 <td valign="top"><strong>Launch off the stone</strong><br>Aim down and right-click to climb. Aim at a wall to push away from it. Steer in the air to change your landing.</td>
-<td valign="top"><strong>Catch the turn</strong><br>Watch where your rival changes direction. Land an airborne kill for a Midair medal. Press F to spin the crossbow.</td>
+<td valign="top"><strong>Catch the turn</strong><br>Watch where your rival changes direction. Flick through 32° within 150 ms for a Flickshot medal. Press F to spin the crossbow.</td>
 </tr>
 </table>
 
@@ -47,9 +47,11 @@ Streak effects, medals and flourishes are cosmetic. They change neither fire rat
 
 Vote on the results screen. The most votes win. A split picks randomly between the tied maps. Online voting lasts up to 16 seconds. Once both players vote, the remaining time drops to three seconds or less. You can change your vote until the countdown ends. With no votes, all three maps are eligible. Both players choose **Play next** to continue together. In practice your choice decides immediately.
 
-**Find match** starts a warm-up against Maw on Duelist. When a human joins, the score resets and a fresh two-minute duel begins. The public queue pairs whoever is waiting. There are no private rooms.
+**Find match** starts a warm-up against adaptive Maw. When a human joins, the score resets and a fresh two-minute duel begins. The public queue pairs whoever is waiting. There are no private rooms.
 
-**Play bots** lets you pick an arena, a rival and a difficulty. Start with **Duelist**. Try **Apprentice** to practise movement or **Knight** and **Revenant** for quicker reactions. The bot learns during a round and forgets at the rematch. Apprentice skips habit learning.
+**Play bots** lets you pick an arena and a rival. All seven opponents share one adaptive difficulty with warm-up. After each bot elimination the game adjusts reaction time, tracking, aim error and movement, aiming for you to take about 55% of kills. The estimate carries across rematches and resets on reload. Human duels never affect it.
+
+Hover or focus the medals after a match to see their requirements. Headshot, Crotchshot, Longshot (32 units), Flickshot and Killstreak (every three kills in one life) can stack on a single shot, except for the two mutually exclusive hit zones.
 
 Most rivals circle at mid-range. Use cover to break the orbit, or bait a short push by firing first.
 

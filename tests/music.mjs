@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import {readFile} from 'node:fs/promises'
-const source=(await readFile('src/audio.js','utf8')).split('function levels')[0]
+const source=(await readFile('src/audio.js','utf8')).replace(/^import .*$/gm,'').split('function levels')[0]
 const starts=new Set()
 for(const sample of Array.from({length:10},(_,i)=>(i+.5)/10)){
  const song={value:50}

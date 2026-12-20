@@ -1,3 +1,4 @@
+import {listen,water,strike,release,reflection,remoteShot} from './room'
 import {particles,resetFX,wake,foot,impact,burst,runnels} from './effects'
 import {bloody} from './impacts'
 import {medals} from './medals'
@@ -6,9 +7,9 @@ import {reward} from './audio'
 const collection=new Map()
 let awards=[]
 import {arenas,validMap} from './arenas'
-import {controller,levels,styles} from './bot'
+import {controller,styles,adaptiveSkill} from './bot'
 import {network} from './network'
-import {atmosphere,launch,ignite,update} from './ambience'
+import {atmosphere,launch,ignite,update,remnant,disturb} from './ambience'
 import {indexStone,near,castStone} from './surface'
 import {settleBolts,clean,lodge,count,splatter,bloodVertices} from './impacts'
 import {V,pi,TAU,cos,sin,clamp,scene,cam,gl,blocks,arenaId} from './world'
@@ -46,7 +47,8 @@ const tossDuration=.78
 let styleId=0,manual=0,lowFX=false,perfect=false,revenge=false,heads=0,chain=0
 let lastDust=-10,zoomAt=-10,nearAt=-10,nearSide=0,lastKill=-10,flourish=0,airUntil=0,airShot=0,shotSeq=0,predicted=0
 let online=false,duel=false,spawnPending=false,notice='',noticeUntil=0
-let brain,level=1,style=0,setupPending=true
+const difficulty=adaptiveSkill()
+let brain,style=0,setupPending=true
 const net=network(networkEvent)
 const aimHistory=Array.from({length:48},()=>({t:-10,y:0,p:0}))
 const pending=new Map()
@@ -123,7 +125,8 @@ function spawn(a,first=false){
  log('spawn',a.i)
 }
 function reset(){
- brain=controller(online?1:level,online?0:style,{warmup:online,arena:arenas[active],wall,cast:castStone,near,motion,fire:shoot,log})
+ remnant(V(),-5);disturb(V(),V(),-5)
+ brain=controller(1,online?0:style,{difficulty,warmup:online,arena:arenas[active],wall,cast:castStone,near,motion,fire:shoot,log})
  names[1]=brain.persona
  const {trim,horns}=bots[0].model
  trim.color.setHex(styles[brain.style][7])
@@ -195,7 +198,7 @@ function networkEvent(m){
  a.shots++
  const start=p.clone().addScaledVector(d,.54)
  trace(start,point,false,m.hit===2,a.chain)
- wake(start,point,m.hit===2,a.chain,false)
+ disturb(start,point,age);wake(start,point,m.hit===2,a.chain,false)
  flareAt(p,9,true);flareAt(point,m.hit?49:6)
  incoming(p,d,point,m.hit||m.shield)
  if(!m.hit&&!m.shield)miss(p,d,castStone(p,d,110))
@@ -223,7 +226,7 @@ function finish(){
  pause();document.exitPointerLock()
 }
 function incoming(p,d,point,blocked){
- sound('enemy',clamp(cam.worldToLocal(p.clone()).x/14,-1,1))
+ remoteShot(p)
  if(blocked||me.dead)return
  // Only count bolts that travel past the listener before striking scenery.
  const along=cam.position.clone().sub(p).dot(d)
@@ -238,7 +241,7 @@ function miss(p,d,h){
  if(!h)return
  const kind=bloody(h.point)
  if(h.kind!=='water')lodge(p,d,h)
- impact(h,kind)
+ impact(h,kind);strike(h.point,h.kind==='water')
  if(h.kind!=='water'&&!lowFX)shatter(h.point,false)
 }
 function shoot(a,p,d){
@@ -253,8 +256,8 @@ function shoot(a,p,d){
  const facts=own?snapshot(d,dist,victim):null
  if(own)perfect=a.shots>0&&a.cd>=-.018
  const skull=!!victim?.headHit&&age>=victim.safe
- trace(from,point,own,skull,a.chain);wake(from,point,skull,a.chain,own&&perfect);flareAt(from,own?4:9,true);flareAt(point,victim?49:6);wave(point,victim?3.3:.86,victim?0xff6231:0xffbd57)
- if(own){flourish=0;a.cd=.54;kick=1;fire=0;sound('shot')}
+ trace(from,point,own,skull,a.chain);disturb(from,point,age);wake(from,point,skull,a.chain,own&&perfect);flareAt(from,own?4:9,true);flareAt(point,victim?49:6);wave(point,victim?3.3:.86,victim?0xff6231:0xffbd57)
+ if(own){flourish=0;a.cd=.54;kick=1;fire=0;sound('shot');reflection()}
  else{a.cd=.54;incoming(p,d,point,victim)}
  if(own&&!duel)brain.hear('shot',p,bots[0],age)
  a.shots++
@@ -264,13 +267,13 @@ function shoot(a,p,d){
  if(!me.ground)airShot=seq
  if(victim&&age>=victim.safe){predicted=seq;sound(victim.headHit?'head':'hit')}
  net.send({op:'shot',seq,stamp:net.elapsed(),from:p.toArray(),point:point.toArray(),hit:victim?(victim.headHit?2:victim.lowHit?3:1):0})
- if(!victim){miss(p,d,surface);sound('stone')}
+ if(!victim){miss(p,d,surface)}
  return
  }
  if(own&&(!victim||age<victim.safe))chain=heads=0
  if(victim&&age<victim.safe){wave(point,1.35,0x6affff);log('shield',victim.i);shatter(point,false);return}log('shot',a.i,victim?.i??null,victim?.headHit)
  if(victim)kill(a,victim,d,point,false,own&&!me.ground,facts)
- else {miss(p,d,surface);if(own)sound("stone")}
+ else {miss(p,d,surface)}
 }
 function kill(a,victim,d,point,played=false,air=false,facts=null){
  const own=a===me
@@ -279,13 +282,14 @@ function kill(a,victim,d,point,played=false,air=false,facts=null){
  splatter(at(victim),d,runnels);a.chain=(a.chain||0)+1;victim.dead=respawnDelay;victim.deaths++;a.kills++
  if(own){
  const centre=at(victim)
+ release(centre);remnant(centre,age)
  const info=facts||snapshot(d,point.distanceTo(cam.position),victim)
  lastKill=age
  head=victim.headHit;heads=head?heads+1:0;chain++
  awards=medals({...info,head,heads,low:victim.lowHit,chain,streak:streak+1})
  for(const name of awards)collection.set(name,(collection.get(name)||0)+1)
  enqueue(awards,age)
- banner=awards[0]||'';bannerUntil=age+1.65+.44*(awards.length-1)
+ banner=awards[0]||'';bannerUntil=age+1.65+.38*(awards.length-1)
  revenge=false
  const ground=burst(centre,d,head,victim.lowHit,info.fast)
  explode(centre,victim.model.g.rotation.y,d,ground,info.fast,lowFX,head)
@@ -313,10 +317,16 @@ function kill(a,victim,d,point,played=false,air=false,facts=null){
  }
 
 }
+const splash={point:V(),normal:V(0,1,0),kind:'water'}
+function spray(p){
+ if(!water(p))return
+ splash.point.copy(p);splash.point.y=.066
+ impact(splash,false);strike(splash.point,true)
+}
 function bot(a,dt){
  brain.tick(a,me,age,dt)
  if(a.launched){
- launch(a.p,age);wave(a.p,3,0xff8746,true);flareAt(a.p,12)
+ spray(a.p);launch(a.p,age);wave(a.p,3,0xff8746,true);flareAt(a.p,12)
  sound('boost',clamp(cam.worldToLocal(a.p.clone()).x/14,-1,1),.44)
  }
  a.landed=a.jumped=a.launched=false
@@ -366,8 +376,8 @@ function tick(dt){
  walk+=a.ground?Math.hypot(a.v.x,a.v.z)*dt:0
  if(a.ground&&side*h<-.5&&!lowFX&&age-lastDust>.23){foot(a.p);lastDust=age}
  if(a.jumped){sound('jump');a.jumped=false;jump=0;log('jump')}
- if(a.launched){if(!duel)brain.hear('boost',a.p,bots[0],age);launch(a.p,age);wave(a.p,3,0xffaa46,true);flareAt(a.p,12);sound('boost');a.launched=false;wind=1;boost=0;log('boost')}
- if(a.landed){foot(a.p);if(!duel)brain.hear('land',a.p,bots[0],age);land=.22;wave(a.p,1.9,0xd08f56,true);sound('land');a.landed=false}
+ if(a.launched){if(!duel)brain.hear('boost',a.p,bots[0],age);spray(a.p);launch(a.p,age);wave(a.p,3,0xffaa46,true);flareAt(a.p,12);sound('boost');a.launched=false;wind=1;boost=0;log('boost')}
+ if(a.landed){spray(a.p);foot(a.p);if(!duel)brain.hear('land',a.p,bots[0],age);land=.22;wave(a.p,1.9,0xd08f56,true);sound('land');a.landed=false}
  if(fire>0&&a.cd<=0){camera();shoot(me,cam.position.clone(),cam.getWorldDirection(V()));if(done)return}
  }
  jump-=dt;boost-=dt;fire-=dt
@@ -627,29 +637,23 @@ function showResults(on){
  $('results').classList.toggle('show',on)
  menu.classList.toggle('away',on)
 }
-const ranks=$('ranks')
 try{
  const prefs=JSON.parse(localStorage.getItem('vesper.bot'))
- if(prefs&&levels[prefs.level]&&styles[prefs.style]&&Number.isInteger(prefs.level)&&Number.isInteger(prefs.style))({level,style}=prefs)
+ if(prefs&&styles[prefs.style]&&Number.isInteger(prefs.style))({style}=prefs)
 }catch{}
 const mapPicker=$('mapPicker')
 for(const [id,map] of arenas.entries())mapPicker.add(new Option(map.name,id))
 mapPicker.onchange=()=>practice=Number(mapPicker.value)
 function paintSetup(){
- Array.from(ranks.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===level))
  $('botName').textContent=styles[style][0]
  $('botName').style.color='#'+styles[style][7].toString(16)
  $('style').textContent=['Pressure and pursuit','Aerial duels','Cover and ambush','High ground','Feints and traps','Reckless flicks','Patient precision'][style]
 }
-levels.forEach(([label],i)=>{
- const b=document.createElement('button');b.textContent=label
- b.onclick=()=>{level=i;paintSetup()};ranks.append(b)
-})
 $('prevBot').onclick=()=>{style=(style+styles.length-1)%styles.length;paintSetup()}
 $('nextBot').onclick=()=>{style=(style+1)%styles.length;paintSetup()}
 $('cancelBot').onclick=()=>$('setup').hidden=true
 $('fight').onclick=()=>{
- try{localStorage.setItem('vesper.bot',JSON.stringify({level,style}))}catch{}
+ try{localStorage.setItem('vesper.bot',JSON.stringify({style}))}catch{}
  $('setup').hidden=true;setupPending=false;online=false;loadMap(practice);reset();play.click()
 }
 $('find').onclick=()=>{setupPending=false;online=true;loadMap(practice);reset();play.click()}
@@ -789,6 +793,7 @@ function loop(now){
  while(dt>1e-8&&running){let s=Math.min(dt,1/120);tick(s);dt-=s}
  if(duel&&net.live)net.sync(me,bots[0],yaw,now)
  lowFX=particles(frameTime,bots[0])
+ if(running)listen(age,me,bots[0])
  render()
  }
  requestAnimationFrame(loop)

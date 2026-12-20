@@ -2,6 +2,9 @@ import * as T from 'three'
 import {arenaId,V,scene,texture,mesh,TAU,cos,sin,pi} from './world'
 import {storm} from './court'
 const t={value:0}, pulse={value:-5}, origin={value:V()},burst={value:-5}
+const shot={value:-5},start={value:V()},end={value:V()},death={value:-5},ash={value:V()}
+export function disturb(a,b,time){start.value.copy(a);end.value.copy(b);shot.value=time}
+export function remnant(p,time){ash.value.copy(p);death.value=time}
 const additive={transparent:true,depthWrite:false,blending:T.AdditiveBlending}
 export function launch(p,time){origin.value.copy(p);burst.value=time}
 export function ignite(time){pulse.value=time}
@@ -26,11 +29,23 @@ export function atmosphere(flames){
  for(let i=0;i<915;i++)add(Math.random()*70-35,Math.random()*24,Math.random()*60-30,3,1)
  for(let i=0;i<235;i++)add(0,0,0,4,1)
  for(let i=0;i<170;i++)add(0,0,0,5,1)
+ // Rain, drops and ash share the existing flame draw.
+ if(arenaId.value===2){
+ for(let i=0;i<950;i++)add(Math.random()*59-29.5,Math.random()*24,Math.random()*44-22,6,1)
+ for(const k of [-1,1])for(let i=0;i<24;i++){
+ const a=i*TAU/24,r=4+.15*(i%9)
+ add(k*16+r*cos(a),.065,k*6+r*sin(a),7,1)
+ }
+ }else for(let i=0;i<124;i++){
+ const a=i*TAU/124,r=arenaId.value?6.8:8+Math.random()*14
+ add(r*cos(a),arenaId.value?.8:22,r*sin(a),arenaId.value?8:9,1)
+ }
+ for(let i=0;i<46;i++)add(0,0,0,10,1)
  const geo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));geo.instanceCount=points.length/3
  geo.setAttribute('startPos',new T.InstancedBufferAttribute(new Float32Array(points),3))
  geo.setAttribute('params',new T.InstancedBufferAttribute(new Float32Array(data),4))
- let field=new T.Mesh(geo,new T.ShaderMaterial({...additive,uniforms:{t,pulse,origin,burst},vertexShader:`
- uniform float t,pulse,burst;
+ let field=new T.Mesh(geo,new T.ShaderMaterial({...additive,uniforms:{t,pulse,origin,burst,start,end,shot,death,ash,storm},vertexShader:`
+ uniform float t,pulse,burst,shot,death,storm;uniform vec3 start,end,ash;
  uniform vec3 origin;
  attribute vec4 params;attribute vec3 startPos;varying vec2 coord;
  varying vec4 color;
@@ -56,15 +71,49 @@ export function atmosphere(flames){
  float wake=clamp((t-burst)*.92,0.,1.);
  float drag=(1.-smoothstep(.1,6.,length(delta)))*sin(wake*3.14159);
  p+=drag*vec3(delta.x,2.3,delta.z);
+ float age=t-shot;
+ if(age>=0.&&age<.84){
+ vec3 path=end-start;
+ vec3 offset=p-start-path*clamp(dot(p-start,path)/max(.001,dot(path,path)),0.,1.);
+ float wake=(1.-smoothstep(0.,3.,length(offset)))*sin(age*3.74);
+ p+=wake*offset*1.45;
+ }
  color=vec4(mix(vec3(.34,.7,1.),vec3(1.,.41,.115),step(.46,a)),.2+.43*abs(sin(t*1.6+b*38.)));size=.078;
  }else if(kind<4.5){
  u=clamp((t-burst)*1.65,0.,1.);
  p=origin+vec3(sin(angle),0.,cos(angle))*(.35+u*(1.+5.*b));p.y+=u*(6.*fract(a*82.)-3.2*u);
  color=vec4(1.,.48,.1,1.-u);size=.11;
- }else{
+ }else if(kind<5.5){
  u=fract(t*.3+b);float r=4.3+2.2*fract(a*92.);
  p=vec3(r*sin(angle+t*.14),u*(.8+max(0.,1.-(t-pulse))*3.),r*cos(angle+t*.14));
  color=vec4(.24,.79,1.,sin(u*3.14159)*.64);size=.082;
+ }
+ if(kind>5.5&&kind<6.5){
+ p.y=mod(p.y-t*(12.+a*4.),24.);
+ p.x+=.13*p.y;
+ color=vec4(.45,.75,.91,.29*smoothstep(4.,8.,abs(p.x)));size=.28;
+ }else if(kind>6.5&&kind<7.5){
+ u=fract(.63*t+a);
+ if(u<.55){p.y+=9.*(1.-u/.55);size=.12;color=vec4(.6,.93,1.,.8);}
+ else{
+ float f=(u-.55)/.45;
+ vec3 pos=p+vec3(coord.x,0.,coord.y)*(.08+.78*f);
+ color=vec4(.53,.87,1.,(1.-f)*.55);
+ color.r=-1.;
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
+ return;
+ }
+ }else if(kind>7.5&&kind<8.5){
+ u=fract(t*(.52+b*.37)+a);
+ p.y+=u*(1.2+storm*4.);p.xz*=1.+u*.23;
+ size=.09;color=vec4(1.,.27,.04,(1.-u)*(.31+storm));
+ }else if(kind>8.5&&kind<9.5){
+ u=fract(t*.16+a);p.y-=24.*u*u;
+ size=.058;color=vec4(.76,.67,.55,.55*sin(3.14159*u));
+ }else if(kind>9.5){
+ u=clamp(t-death,0.,1.);
+ p=ash+vec3(sin(angle)*u,1.8*u,cos(angle)*u)*b;
+ size=.074;color=vec4(1.,.18,.12,(1.-u)*1.3);
  }
  if(kind<2.5){
  vec3 dist=p-origin;
@@ -75,11 +124,12 @@ export function atmosphere(flames){
  vec4 q=modelViewMatrix*vec4(p,1.);
  color.a*=smoothstep(.5,3.,-q.z);
  float span=clamp(size,.004*(-q.z),(kind<.5?.34:.058)*max(.1,-q.z));
- q.xy+=coord*span;
+ if(kind>5.5&&kind<7.5)q.xy+=vec2(coord.x*.09+coord.y*.1,coord.y)*size;
+ else q.xy+=coord*span;
  gl_Position=projectionMatrix*q;
  if(color.a<.002||q.z>=0.)gl_Position=vec4(2.,2.,2.,1.);
  
- }`,fragmentShader:`varying vec4 color;varying vec2 coord;void main(){vec2 v=coord;float f=max(0.,1.-dot(v,v)*4.);gl_FragColor=vec4(color.rgb,color.a*f*f*f);}`}))
+ }`,fragmentShader:`varying vec4 color;varying vec2 coord;void main(){vec2 v=coord;vec3 rgb=color.rgb;if(rgb.r<0.){rgb.r=.53;v=vec2((length(v)-.42)*8.,0.);}float f=max(0.,1.-dot(v,v)*4.);gl_FragColor=vec4(rgb,color.a*f*f*f);}`}))
  field.frustumCulled=false;scene.add(field)
  const seal=texture(1024,c=>{
  c.translate(512,512);c.strokeStyle='#fff';c.lineWidth=3
@@ -129,17 +179,26 @@ function haze(smoke){
  }
  if(!arenaId.value)for(let k of [-1,1])for(let j of [-1,1])smoke.push([k*5.685,2.02,j*16.67,.56])
  for(let [x,y,z,s] of smoke)add(x,y+1.55*s,z,1.9*s,3.6*s,.46,1)
+ for(let j=0;j<6;j++)add(0,0,0,1.36,1.78,.9,2+j*.08)
+ if(arenaId.value===1)for(let j=0;j<8;j++)add(7*sin(j*pi/4),2,7*cos(j*pi/4),2,4,.34,1.5)
  const geom=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1))
  geom.instanceCount=centers.length/3
  geom.setAttribute('anchor',new T.InstancedBufferAttribute(new Float32Array(centers),3))
  geom.setAttribute('spec',new T.InstancedBufferAttribute(new Float32Array(specs),4))
- const m=mesh(scene,geom,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t,origin,burst,f:{value:noise()},storm},
+ const m=mesh(scene,geom,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t,origin,burst,death,ash,f:{value:noise()},storm},
  vertexShader:`
- attribute vec3 anchor;attribute vec4 spec;uniform float t,burst,storm;uniform vec3 origin;
+ attribute vec3 anchor;attribute vec4 spec;uniform float t,burst,storm,death;uniform vec3 origin,ash;
  varying vec2 v;varying vec4 tint;varying float kind,phase;
  void main(){
  v=uv;kind=spec.w;phase=dot(anchor,vec3(.63,1.3,.38));
  vec3 p=anchor;float alpha=spec.z;
+ if(kind>1.9){
+ float f=clamp((t-death)*.81,0.,1.);
+ phase=kind*74.;
+ p=ash+vec3(sin(phase)*f,.22+f*(1.4+cos(phase)),cos(phase)*f);
+ alpha*=smoothstep(0.,.12,f)*(1.-f);
+ }else if(kind>1.4)alpha*=storm;
+
  if(kind<.5){
  p.x+=.91*sin(t*.51+phase);
  vec3 d=p-origin;float elapsed=clamp((t-burst)*.81,0.,1.);
@@ -150,7 +209,7 @@ function haze(smoke){
  q.xy+=position.xy*spec.xy;
  alpha*=smoothstep(1.8,6.,-q.z);
  vec3 c=mix(vec3(.52,.68,.83),vec3(.60,.57,.56),kind);
- if(p.y>18.)c+=storm*.18;
+ if(kind>1.9)c=vec3(.071,.026,.047);else if(p.y>18.)c+=storm*.18;
  tint=vec4(c,alpha);gl_Position=projectionMatrix*q;
  if(alpha<.002)gl_Position=vec4(2.,2.,2.,1.);
  }`,fragmentShader:`
