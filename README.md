@@ -1,11 +1,11 @@
 <p align="center">
-  <a href="https://instagib-two.vercel.app/"><img src="docs/banner.jpg" width="100%" alt="BOLT — two demons trade crossbow fire under the rose window"></a>
+  <a href="https://bolt-instagib.vercel.app/"><img src="docs/banner.jpg" width="100%" alt="BOLT — two demons trade crossbow fire under the rose window"></a>
 </p>
 
 <h3 align="center">One bolt kills. A miss gives your opponent half a second.</h3>
 
 <p align="center">
-  <a href="https://instagib-two.vercel.app/"><strong>Play BOLT ↗</strong></a>
+  <a href="https://bolt-instagib.vercel.app/"><strong>Play BOLT ↗</strong></a>
   &nbsp; · &nbsp; <a href="#controls">Controls</a>
   &nbsp; · &nbsp; <a href="#run-locally">Run locally</a>
   &nbsp; · &nbsp; <a href="CREDITS.md">Credits</a>

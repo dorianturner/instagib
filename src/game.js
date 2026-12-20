@@ -21,7 +21,7 @@ const $=id=>document.getElementById(id),hud=$('hud'),c=hud.getContext('2d'),menu
 const zoomFov=()=>76-30*zoom
 const baseHalfFov=Math.tan(38*pi/180)
 let restart=0,land=0,rebirth=0,veil=0,victory=0,zoom=0,banner='',bannerUntil=0,remaining=120
-const respawnDelay=.65
+const respawnDelay=.65,botRespawnDelay=1.1
 let budget=1,elapsedWindow=0,slow=0,framesSeen=0
 let quality=.8,width,height,ratio,running=false,done=false,keys={},yaw=0,pitch=0,age=0,kick=0,hit=0,flash=0,wind=0,jump=0,boost=0,fire=0,side=0,walk=0,streak=0
 const worlds=[]
@@ -321,7 +321,7 @@ function kill(a,victim,d,point,played=false,air=false,facts=null){
  const own=a===me
  if(!duel)brain.result(!own,bots[0],age)
  if(own&&!played)sound(victim.headHit?'head':'hit')
- splatter(at(victim),d,runnels);a.chain=(a.chain||0)+1;victim.dead=respawnDelay;victim.deaths++;a.kills++
+ splatter(at(victim),d,runnels);a.chain=(a.chain||0)+1;victim.dead=own&&!duel?botRespawnDelay:respawnDelay;victim.deaths++;a.kills++
  if(own){
  const centre=at(victim)
  release(centre);remnant(centre,age)
