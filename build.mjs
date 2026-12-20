@@ -18,7 +18,7 @@ const image=await readFile('art.webp')
 const art=asset('art.webp',image)
 const js=asset('game.js',script)
 for(const file of (await readdir('audio')).sort()){
- if(['crossbow.mp3','creak_1.mp3','metal_click.mp3','metal_latch.mp3'].includes(file))continue
+ if(['crossbow.mp3','creak_1.mp3'].includes(file))continue
  if(!file.endsWith('.mp3'))throw Error('Expected MP3 audio: '+file)
  const key=file.slice(0,-4),bytes=await readFile('audio/'+file)
  if(['delfino','gravity','still','white','you'].includes(key)){

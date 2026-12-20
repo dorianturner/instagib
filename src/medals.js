@@ -1,35 +1,26 @@
-export function title(n){
- return n>=20?'Perfect':n>=15?'Immortal':n>=10?'Godlike':n>=7?'Apocalypse':n>=5?'Slaughter':n>=4?'Merciless':n>=3?'Unholy':n>=2?'Bloodlust':''
-}
-export function medal(s){
- const {head,air,flying,revenge,fast,last,quick,flick,distance,closeCall,thread,low,broken,heads,chain}=s
- const long=distance>=32
- const name=
- s.perfect?'Perfect':
- last&&s.winning?'Deus Ex Machina':
- heads>=3?'The Inquisitor':
- head&&air&&flying?'Ascension':
- head&&closeCall?'Absolution':
- head&&air?'Divine Intervention':
- head&&flick?'Execution':
- head&&long?'Judgement':
- air&&fast?'Fallen Angel':
- broken>=5?'Kingslayer':
- low?'Crotch Shot':
- head?'Headshot':
- last?'Last Rites':
- thread?'Thread the Needle':
- air&&flying?'Dogfight':
- closeCall?'Reversal':
- chain>=3?'Untouchable':
- quick?'Quicksilver':
- flick?'Flickshot':
- air?'Airstrike':
- flying?'Grounded':
- fast?'Hypersonic':
- long?'Deadeye':
- distance<4?'Point Blank':
- revenge?'Payback':''
- const style=broken>=5?6:head?1:air&&flying?3:air?0:low?4:long||quick?2:fast||flick?5:chain>=3?6:-1
- return {name,style,glyphs:(air?'↑ ':'')+(head?'♛ ':'')+(flying?'↓ ':'')+(flick?'✧ ':'')+(long?'◇ ':'')+(thread?'⟡ ':'')+(broken>=5?'♜':'')}
+const milestones=new Map([[2,'Bloodlust'],[3,'Unholy'],[4,'Merciless'],[5,'Slaughter'],[7,'Apocalypse'],[10,'Godlike'],[15,'Immortal'],[20,'Perfect']])
+export function medals(s){
+ const earned=[]
+ const add=(condition,name)=>{if(condition)earned.push(name)}
+ const streak=milestones.get(s.streak)
+ add(streak&&s.streak>=7,streak)
+ add(s.broken>=5,'Kingslayer')
+ add(s.heads===3,'The Inquisitor')
+ add(s.head,'Headshot')
+ add(s.low,'Crotch Shot')
+ add(s.air&&s.flying,'Dogfight')
+ add(s.thread,'Thread the Needle')
+ add(s.distance>=32,'Longshot')
+ add(s.air,'Midair')
+ add(s.flying&&!s.air,'Grounded')
+ add(s.distance<4,'Point Blank')
+ add(s.closeCall,'Reversal')
+ add(s.flick,'Flickshot')
+ add(s.quick,'Quicksilver')
+ add(s.fast,'Hypersonic')
+ add(s.last,'Last Rites')
+ add(s.revenge,'Revenge')
+ add(s.chain>=3,'Untouchable')
+ add(streak&&s.streak<7,streak)
+ return earned
 }

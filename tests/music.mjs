@@ -4,9 +4,14 @@ import {readFile} from 'node:fs/promises'
 const source=(await readFile('src/audio.js','utf8')).split('function levels')[0]
 const starts=new Set()
 for(const sample of [.01,.24,.42,.68,.94]){
- const song={}
+ const song={value:50}
  let audio
- const ctx={Audio:class{constructor(){audio=this}},window:{musicURLs:{you:'you',gravity:'gravity',white:'white',delfino:'delfino',still:'still'}},document:{getElementById:()=>song},Math:{floor:Math.floor,random:()=>sample}}
+ const ctx={Audio:class{
+ constructor(){audio=this;this.played=0}
+ set src(k){this.key=k;this.paused=true}
+ get src(){return this.key}
+ play(){this.played++;this.paused=false;return Promise.resolve()}
+ },window:{musicURLs:{you:'you',gravity:'gravity',white:'white',delfino:'delfino',still:'still'}},document:{getElementById:()=>song},Math:{floor:Math.floor,random:()=>sample}}
  vm.runInNewContext(source,ctx)
  starts.add(audio.src)
  let last
@@ -19,6 +24,7 @@ for(const sample of [.01,.24,.42,.68,.94]){
  if(j===1)song.onclick();else audio.onended()
  }
  assert.equal(tracks.size,5)
+ assert.equal(audio.played,1+(round+1)*5)
  }
 }
 assert.equal(starts.size,5)

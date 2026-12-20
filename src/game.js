@@ -1,6 +1,10 @@
 import {particles,resetFX,wake,foot,impact,burst,runnels} from './effects'
 import {bloody} from './impacts'
-import {title,medal} from './medals'
+import {medals} from './medals'
+import {paintMedals,primeIcons,recap} from './insignia'
+import {reward} from './audio'
+const collection=new Map()
+let awards=[]
 import {arenas,validMap} from './arenas'
 import {controller,levels,styles} from './bot'
 import {network} from './network'
@@ -15,7 +19,7 @@ import {start,stop,sound,toggle} from './audio'
 const $=id=>document.getElementById(id),hud=$('hud'),c=hud.getContext('2d'),menu=document.querySelector('main'),play=$('start')
 let restart=0,land=0,rebirth=0,veil=0,victory=0,zoom=0,banner='',bannerUntil=0,remaining=120
 const respawnDelay=.65
-let quality=.8,width,height,ratio,running=false,done=false,keys={},yaw=0,pitch=0,age=0,kick=0,hit=0,flash=0,wind=0,jump=0,boost=0,fire=0,side=0,walk=0,streak=0,streakTime=0
+let quality=.8,width,height,ratio,running=false,done=false,keys={},yaw=0,pitch=0,age=0,kick=0,hit=0,flash=0,wind=0,jump=0,boost=0,fire=0,side=0,walk=0,streak=0
 const worlds=[]
 let active=-1,practice=0,positions=[]
 function loadMap(id){
@@ -39,7 +43,7 @@ gl.autoClear=false
 gl.info.autoReset=false
 const bow=crossbow(),actors=[-1,0].map(i=>({i,p:V(),v:V(),forward:V(),model:i<0?null:knight(i)})),me=actors[0],bots=actors.slice(1)
 const tossDuration=.78
-let styleId=0,manual=0,lowFX=false,perfect=false,revenge=false,heads=0,chain=0,glyphs=''
+let styleId=0,manual=0,lowFX=false,perfect=false,revenge=false,heads=0,chain=0
 let lastDust=-10,zoomAt=-10,nearAt=-10,nearSide=0,lastKill=-10,flourish=0,airUntil=0,airShot=0,shotSeq=0,predicted=0
 let online=false,duel=false,spawnPending=false,notice='',noticeUntil=0
 let brain,level=1,style=0,setupPending=true
@@ -126,11 +130,11 @@ function reset(){
  // Rake the horns without changing their scale or the collision algorithm.
  horns.rotation.x=[0,-.43,-.75,.23,-.25,.48,-.58][brain.style]
  resetFX();pending.clear();heads=chain=manual=0;revenge=perfect=false
- lastDust=lastKill=nearAt=zoomAt=-10;glyphs=''
+ lastDust=lastKill=nearAt=zoomAt=-10;awards=[];collection.clear()
  for(const h of aimHistory)h.t=-10
  flourish=airUntil=airShot=0;closeChat();feed.replaceChildren()
  spawnPending=false
- restart=land=rebirth=veil=0;fadeLights(10);ignite(-5);launch(V(),-5);victory=0;remaining=120;zoom=0;banner='';bannerUntil=0;clean();marks=[];age=kick=hit=flash=wind=streakTime=0;events=[];frames=[];done=false;keys={};animate(10)
+ restart=land=rebirth=veil=0;fadeLights(10);ignite(-5);launch(V(),-5);victory=0;remaining=120;zoom=0;banner='';bannerUntil=0;clean();marks=[];age=kick=hit=flash=wind=0;events=[];frames=[];done=false;keys={};animate(10)
  for(let a of actors){a.shots=a.kills=a.deaths=0;spawn(a,true)}
  $('tag').textContent=''
 }
@@ -215,6 +219,7 @@ function finish(){
  $('score').textContent=me.kills+'   –   '+other
  $('accuracy').textContent=(me.shots?Math.round(100*me.kills/me.shots):0)+'% accuracy'
  $('results').classList.toggle('loss',other>me.kills)
+ recap(collection,$('collection'));reward([...collection.keys()],true)
  pause();document.exitPointerLock()
 }
 function incoming(p,d,point,blocked){
@@ -277,12 +282,11 @@ function kill(a,victim,d,point,played=false,air=false,facts=null){
  const info=facts||snapshot(d,point.distanceTo(cam.position),victim)
  lastKill=age
  head=victim.headHit;heads=head?heads+1:0;chain++
- const award=medal({...info,head,heads,low:victim.lowHit,chain,perfect:a.kills===20&&!a.deaths})
- banner=award.name;glyphs=award.glyphs;bannerUntil=age+1.32
+ awards=medals({...info,head,heads,low:victim.lowHit,chain,streak:streak+1})
+ for(const name of awards)collection.set(name,(collection.get(name)||0)+1)
+ reward(awards)
+ banner=awards[0]||'';bannerUntil=age+1.56
  revenge=false
- if(award.style>=0&&info.shot>=me.shots){
- styleId=award.style;flourish=tossDuration
- }
  const ground=burst(centre,d,head,victim.lowHit,info.fast)
  explode(centre,victim.model.g.rotation.y,d,ground,info.fast,lowFX,head)
  if(info.flying)wave(centre,2.8,0xff7850,true)
@@ -302,7 +306,7 @@ function kill(a,victim,d,point,played=false,air=false,facts=null){
  log('airKill')
  }
  }else shatter(at(victim),true)
- if(own){log('kill',banner);marks.push({p:point.clone(),age,head});if(marks.length>5)marks.shift();hit=.69;ignite(age);streak++;streakTime=2.15;log('combo',streak)}
+ if(own){log('kill',banner);marks.push({p:point.clone(),age,head});if(marks.length>5)marks.shift();hit=.69;ignite(age);streak++;log('combo',streak)}
  if(victim===me){chain=heads=0;revenge=true;flash=.51;sound('death')}
  if(a.kills>=20&&!duel){
  victory=1.35;return
@@ -329,7 +333,7 @@ function tick(dt){
  if(!duel&&remaining<.000001){remaining=0;victory=1.35;return}
  const look=aimHistory[sample++%48];look.t=age;look.y=yaw;look.p=pitch
  zoom+=((keys.ShiftLeft&&!me.dead?1:0)-zoom)*(1-Math.exp(-dt*30))
- hit=Math.max(0,hit-dt);flash=Math.max(0,flash-dt);kick=Math.max(0,kick-dt*5.8);wind=Math.max(0,wind-dt*2.45);streakTime-=dt
+ hit=Math.max(0,hit-dt);flash=Math.max(0,flash-dt);kick=Math.max(0,kick-dt*5.8);wind=Math.max(0,wind-dt*2.45)
  animate(dt)
  for(let a of actors){
  if(duel&&a!==me){if(a.dead)a.dead=Math.max(.001,a.dead-dt);continue}
@@ -444,19 +448,7 @@ function draw(){
  c.font='30px BoltDigits,Georgia';c.fillStyle='#ffdd97';c.fillText(me.kills,-55,-y+45)
  c.fillStyle='#fff0c9';c.font='24px BoltDigits,Georgia';let secs=Math.ceil(remaining)
  c.fillText(Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'),0,-y+43)
- c.save()
- if(banner&&bannerUntil>age){
- let life=bannerUntil-age
- c.globalAlpha=Math.min(1,life*3);c.translate(0,-y*.49)
- let g=c.createLinearGradient(-197,0,197,0)
- g.addColorStop(0,'#16091d00');g.addColorStop(.5,'#210b14ef');g.addColorStop(1,'#16091d00')
- c.fillStyle=g;c.fillRect(-197,-24,394,48)
- c.fillStyle=head?'#ffdf83':'#ff9b75'
- for(let i of [-1,1]){c.fillRect(-106,i*23,212,1);c.fillText('◆',i*164,5)}
- c.font='27px BoltDigits,Georgia';c.fillText(banner,0,8,294)
- if(glyphs){c.font='16px Georgia';c.fillStyle='#ffdc99';c.fillText(glyphs,0,-29)}
- }
- c.restore()
+ if(awards.length&&age<bannerUntil&&!me.dead)paintMedals(c,awards,age-lastKill,width,height)
  c.save();c.font='18px BoltDigits,Georgia'
  if(me.dead&&!victory){
  let u=clamp((respawnDelay-me.dead)*2.4,0,1)
@@ -508,21 +500,6 @@ function draw(){
  }
  c.strokeStyle=me.boost>0?'#ddbf94':'#ffd16a';c.beginPath();c.arc(0,0,19,pi*.31,pi*(.31+.38*clamp(1-me.boost/.66,0,1)));c.stroke()
  if(streak>1){
- c.save()
- let glow=clamp(streakTime/2.15,0,1)
- if(glow>0){
- let a=1-glow
- c.translate(0,banner?-y*.49+56:-y*.49)
- c.globalAlpha=Math.min(1,glow*5)
- c.scale(1+Math.exp(-a*18)*.32,1+Math.exp(-a*18)*.32)
- c.font='20px BoltDigits,Georgia'
- c.shadowBlur=5;c.shadowColor='#20050e';c.fillStyle='#180811b8';c.fillRect(-120,-21,240,27);c.fillStyle=streak>=5?'#ffb582':'#ffe4a1'
- c.fillText('✦   '+title(streak)+'   ·   '+streak+'   ✦',0,0)
- c.strokeStyle='#ffca72';c.lineWidth=1.5
- for(let k of [-1,1]){c.beginPath();c.moveTo(k*110,-6);c.lineTo(k*(112+58*glow),-6);c.stroke()}
- c.translate(0,banner?y*.49-56:y*.49);c.globalAlpha*=Math.max(0,1-a*5);c.beginPath();c.arc(0,0,23+a*370,0,TAU);c.stroke()
- }
- c.restore()
  c.fillStyle='#ffcb79';for(let j=0;j<Math.min(7,streak);j++)c.fillRect(6*j-(Math.min(7,streak)-1)*3-1,29,2,5)
  }
  if(hit){
@@ -533,18 +510,7 @@ function draw(){
  if(t<.21){c.strokeStyle='#fff2c4';c.lineWidth=1.6;c.strokeRect(-4,-4,8,8)}
  c.restore()
  }
- if(age-lastKill<.2&&banner){
- const t=(age-lastKill)*5
- c.save();c.globalAlpha=(1-t)*.69;c.lineWidth=1.7;c.strokeStyle='#ffe3b6'
- if(banner==='Quicksilver'||banner==='Deadeye'){
- c.beginPath();c.arc(0,0,28+64*t,0,TAU);c.stroke()
- }else if(banner==='Flickshot'||banner==='Execution'){
- c.beginPath();c.arc(0,0,34+t*45,.4,3.8);c.stroke()
- }else if(banner==='Kingslayer'||banner==='Reversal'||banner==='Absolution'){
- for(const j of [-1,1]){c.beginPath();c.moveTo(j*38,-37);c.lineTo(j*8,-8);c.stroke();c.beginPath();c.moveTo(-j*38,37);c.lineTo(-j*8,8);c.stroke()}
- }
- c.restore()
- }
+
  }
  c.restore()
  if(victory>0){
@@ -737,7 +703,7 @@ $('rematch').onclick=()=>{if(validMap(chosen))play.click()}
 $('return').onclick=()=>{clearInterval(voteClock);showResults(false);$('home').click()}
 function pause(){
  closeChat()
- if(done){running=false;keys={};stop(true);showResults(true);return}
+ if(done){running=false;keys={};stop(true);draw();showResults(true);return}
  if(!duel)net.close()
  $('find').hidden=true;$('home').hidden=false;running=false;keys={};stop(done);menu.classList.remove('away');play.textContent=done?'Rematch':'Resume';draw()}
 play.onclick=async()=>{
@@ -771,7 +737,12 @@ addEventListener('mousemove',e=>{if(chat.hidden&&running&&!victory&&!me.dead){
  let gain=.00072*2**((+$('sense').value-16)/5)*(1-zoom*.56);yaw-=e.movementX*gain;pitch=clamp(pitch-e.movementY*gain,-1.55,1.55)
 }})
 addEventListener('keydown',e=>{
- if(!running||e.isComposing)return
+ if(e.isComposing)return
+ if(chat.hidden&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+ if(e.code==='KeyM')toggle()
+ if(e.code==='KeyN')$('song').click()
+ }
+ if(!running)return
  if(!chat.hidden){
  if(e.code==='Escape'){e.preventDefault();closeChat()}
  if(e.key==='Enter'&&!e.repeat){
@@ -793,7 +764,7 @@ addEventListener('keydown',e=>{
  if(e.code==='Space')jump=.14
  
  if(e.code==='KeyR'&&!duel&&!victory&&!restart)restart=.15
- if(e.code==='KeyM')toggle();if(e.code==='KeyN')$('song').click()
+
 })
 addEventListener('keyup',e=>keys[e.code]=false)
 function requestRespawn(){
@@ -821,7 +792,7 @@ function loop(now){
  }
  requestAnimationFrame(loop)
 }
-reset();resize()
+primeIcons();reset();resize()
  // Prime the blast, beams, marks and world materials before the first click.
  explode(V(0,1,12),0);trace(V(0,1,19),V(1,1,11),true);shatter(V(0,1,13),false)
  lodge(V(0,2,16),V(0,-1,0))
@@ -830,6 +801,6 @@ reset();resize()
  particles(.001,bots[0]);kick=1;render();kick=0;animate(10);clean();resetFX();render()
  addEventListener('resize',resize);requestAnimationFrame(loop)
 if(location.hash==='#inspect')window.inspectGame={
- state:()=>({map:active,chosen,bot:duel?null:brain.info(),styleId,lowFX,bowPose:[...bow.g.position.toArray(),...bow.g.quaternion.toArray()],flourish,airUntil,online,duel,status:net.status,rtt:net.rtt,buffer:net.jitter,coast:net.coast,gaps:net.gaps,received:net.received,id:net.id,age,done,streak,remaining,banner,zoom,blood:bloodVertices(),bolts:count(),marks,frames,events,running,yaw,pitch,actors:actors.map(a=>({p:a.p.toArray(),v:a.v.toArray(),ground:a.ground,dead:a.dead,safe:a.safe,shots:a.shots,kills:a.kills,deaths:a.deaths})),calls:gl.info.render.calls}),
+ state:()=>({map:active,chosen,bot:duel?null:brain.info(),styleId,lowFX,bowPose:[...bow.g.position.toArray(),...bow.g.quaternion.toArray()],flourish,airUntil,online,duel,status:net.status,rtt:net.rtt,buffer:net.jitter,coast:net.coast,gaps:net.gaps,received:net.received,id:net.id,age,done,streak,remaining,banner,awards,collection:[...collection],zoom,blood:bloodVertices(),bolts:count(),marks,frames,events,running,yaw,pitch,actors:actors.map(a=>({p:a.p.toArray(),v:a.v.toArray(),ground:a.ground,dead:a.dead,safe:a.safe,shots:a.shots,kills:a.kills,deaths:a.deaths})),calls:gl.info.render.calls}),
  advance:s=>{for(let i=0;i<s*120&&running;i++)tick(1/120);render()}
 }

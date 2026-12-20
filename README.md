@@ -20,7 +20,7 @@
 </tr>
 <tr>
 <td valign="top"><strong>Launch off the stone</strong><br>Aim down and right-click to climb. Aim at a wall to push away from it. Steer in the air to change your landing.</td>
-<td valign="top"><strong>Catch the turn</strong><br>Watch where your rival changes direction. Land an airborne kill to earn a flourish. Your next shot cancels the spin.</td>
+<td valign="top"><strong>Catch the turn</strong><br>Watch where your rival changes direction. Land an airborne kill for a Midair medal. Press F to spin the crossbow.</td>
 </tr>
 </table>
 
@@ -30,9 +30,11 @@
 
 ### Movement and style
 
-Air steering responds immediately. At full speed it takes roughly 0.30 seconds to reverse direction. Steer across your momentum to bend a jump, or release movement to brake. A rocket jump gives you partial steering for the first 115 ms.
+Air steering responds immediately. Full reversals take about 0.35 seconds in the air and 0.23 seconds on the ground. Steer across your momentum to bend a jump, or release movement to brake. A rocket jump gives you partial steering for the first 115 ms.
 
-Press **F** to cycle through seven crossbow flourishes. A shot cancels the animation. Special kills can trigger flourishes automatically. One medal takes priority when several apply. For example, an airborne headshot earns **Divine Intervention** and becomes **Ascension** if both duelists are airborne. **Kingslayer** breaks a streak of five or more.
+Press **F** to cycle through seven crossbow flourishes. A shot cancels the animation. Medals stack above the reticle without interrupting play. An airborne headshot against a flying opponent earns Headshot, Dogfight and Midair. The results screen shows your collection and counts for that match. **Kingslayer** breaks a streak of five or more.
+
+Music continues through menus and rematches. If autoplay is blocked, click or press a key to start it.
 
 Streak effects, medals and flourishes are cosmetic. They change neither fire rate nor damage. The client reduces particles and secondary debris under sustained frame pressure.
 

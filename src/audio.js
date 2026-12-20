@@ -2,7 +2,7 @@ const get=id=>document.getElementById(id),buf={},songs=['you','gravity','white',
 let duck,timer,ac,out,killBus,deathBus,muted=false,index=-1
 const track=new Audio()
 const source=k=>window.musicURLs[k]
-function select(i){index=i;track.src=source(songs[i]);get('song').textContent=titles[i]+'    ⏭';if(document.pointerLockElement)track.play()}
+function select(i){index=i;track.src=source(songs[i]);get('song').textContent=titles[i]+'    ⏭';playMusic()}
 const bag=[]
 function nextSong(){
  if(!bag.length)bag.push(...songs.keys())
@@ -12,6 +12,11 @@ function nextSong(){
  if(skip>=0&&slot>=skip)slot++
  select(bag.splice(slot,1)[0])
 }
+function playMusic(){
+ if(!track.src||!track.paused)return
+ track.play().catch(e=>{if(e.name!=='AbortError'&&e.name!=='NotAllowedError')console.warn(e)})
+}
+track.volume=get('music').value*.006
 if(window.musicURLs.you)nextSong()
 else {get('song').hidden=true;get('music').parentElement.hidden=true}
 track.onended=nextSong
@@ -22,6 +27,7 @@ export function toggle(){muted=!muted;levels()}
 // Trim decoded PCM, including codec padding. Keep a 2 ms lead-in with a
 // short ramp to retain the attack without a discontinuity on the first sample.
 function trimHit(key,b){
+ if(key.startsWith('metal_'))return trimHit('longbow',b)
  if(key!=='normal'&&key!=='head'&&key!=='death'&&key!=='longbow')return b
  let onset=b.length
  for(let i=0;i<b.numberOfChannels;i++){
@@ -65,9 +71,11 @@ function prime(){
  }
  }
  prime()
- export function start(){clearTimeout(timer);levels();ac.resume();if(window.musicURLs.you)track.play().catch(e=>{if(e.name!=='AbortError')console.error(e)})
+ // Browsers may reject initial autoplay. Retry within a trusted gesture.
+ for(const event of ['pointerdown','keydown'])document.addEventListener(event,playMusic,true)
+ export function start(){clearTimeout(timer);levels();ac.resume();playMusic()
 }
-export function stop(finish=false){track.pause();clearTimeout(timer);if(finish)timer=setTimeout(()=>ac?.suspend(),1100);else ac?.suspend()}
+export function stop(finish=false){clearTimeout(timer);if(finish)timer=setTimeout(()=>ac?.suspend(),1100);else ac?.suspend()}
 const clips={
  revive:[['revive',.82,1]],
  // Lead with string snap, then the mechanism, low impact and a short room reflection.
@@ -88,3 +96,33 @@ export function sound(id,pan=0,strength=1){
  }
 }
 if(location.hash==='#inspect')window.mix=()=>[track.currentTime,index,Object.keys(buf)]
+
+// Use the Web Audio clock for the accents so HUD frame pacing never
+// changes their rhythm. Keep the original hit transient clear.
+const cues={
+ Headshot:['metal_latch',1.38],Midair:['cloth_2',1.46],Longshot:['impactMining',.79],
+ 'Crotch Shot':['metal_latch',.63],Dogfight:['metal_latch',1.12],Grounded:['cloth_2',.8],
+ 'Point Blank':['impactPunch_heavy',.9],Flickshot:['dash',1.68],Revenge:['heavy',.73],
+ Kingslayer:['impactMining',.61],Untouchable:['impactGlass_medium',1.43],
+ 'Thread the Needle':['metal_click',1.8]
+}
+export function reward(names,summary=false){
+ if(!names.length||ac.state!=='running')return
+ const n=Math.min(names.length,summary?6:8)
+ const time=ac.currentTime+(summary?.045:.085)
+ function play(key,vol,rate,when){
+ if(!buf[key])return
+ const source=ac.createBufferSource(),gain=ac.createGain()
+ source.buffer=buf[key];source.playbackRate.value=rate
+ gain.gain.setValueAtTime(vol,when)
+ gain.gain.exponentialRampToValueAtTime(.0001,when+.19)
+ source.connect(gain).connect(out);source.start(when);source.stop(when+.2)
+ }
+ for(let i=0;i<n;i++){
+ const at=time+i*.075,pitch=2**(i/12)
+ play('metal_click',summary?.33:.56,pitch,at)
+ const [key,rate]=cues[names[i]]||['metal_latch',.92]
+ if(!summary)play(key,i?.14:.29,rate*pitch,at)
+ }
+ if(!summary&&n>1)play('impactGlass_medium',.12,1.48,time+n*.075)
+}

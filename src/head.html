@@ -1,7 +1,9 @@
 <!doctype html><html lang=en><meta charset=utf-8><link rel=icon href="data:,"><title>BOLT</title>
 <style>
 *{box-sizing:border-box}body{background:#090504;margin:0;overflow:hidden;color:#ffe6b7;font:15px system-ui}canvas,main,#edges{position:absolute;inset:0}#edges{pointer-events:none;background:radial-gradient(ellipse,#08031900 45%,#08031385);transition:box-shadow 150ms}
-main{display:flex;align-items:center;background:linear-gradient(90deg,#070611f5,#090611df 20%,#090612ab 33%,transparent 46%),url(ART) 59% center/cover;padding-left:3vw}
+main{--art:url(ART);display:flex;align-items:center;isolation:isolate;background:var(--art) 59% center/cover;padding-left:3vw}
+main:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#1007119e,#0e0614ba 21%,#12091983 34%,transparent 47%)}
+article button{text-shadow:0 2px 4px #09030c}
 article{width:38vw;text-align:center;animation:rise .55s ease-out}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}}
 h1{font:normal 8.2vw/1 Georgia;letter-spacing:.056em;margin:0 -.06em 0 0;background:linear-gradient(#fffce4 20%,#ffcb84 68%,#bc613a);background-clip:text;color:transparent;filter:drop-shadow(0 6px 16px #560b00)}
@@ -74,7 +76,22 @@ article:has(#setup:not([hidden])) nav{display:none}
 #fight,#cancelBot{margin:3px auto;padding:.3em}
 @media(max-height:620px){article:has(#setup:not([hidden])) h1,article:has(#setup:not([hidden])) svg{display:none}}
 @media(max-aspect-ratio:3/2){article:not(:has(#options:not([hidden]),#setup:not([hidden]))){width:31vw}h1{font-size:9vw}main{padding-left:2vw;background-position:54% center}}
-@media(min-aspect-ratio:19/10){main{background-size:100% 100%,auto 100%;background-position:right center;background-repeat:no-repeat;background-color:#070611}article{margin-left:calc((100vw - 178vh)*.38)}}
+@media(min-aspect-ratio:16/9){
+ main:before{content:'';position:absolute;inset:0 0 0 auto;width:177.78vh;background:var(--art) center/cover;mask-image:linear-gradient(90deg,transparent,#000 18%);z-index:-2}
+ /* Extend only the leftmost stone wall. Its right edge meets the same
+    edge at 23% of the original frame, leaving the duel at native aspect. */
+ main{background-position:left 24%;background-size:calc(434.783vw - 595.17vh) clamp(100%,calc(65vw - 15.55vh),220%)}
+ article{width:min(39vw,76vh);margin-left:clamp(0px,(100vw - 178vh)*.38,26vw)}
+ h1{font-size:min(9.6vw,18vh)}
+ #find{font-size:clamp(22px,4.5vh,42px)}
+}
+@media(min-aspect-ratio:21/9){main:after{background:linear-gradient(90deg,#10071164,#0e0614b8 23%,transparent 56%)}}
+#collection{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;margin:auto}
+#collection:empty{display:none}
+#collection span{position:relative;animation:mint .32s backwards;animation-delay:var(--delay)}
+#collection canvas{position:static;display:block;width:clamp(32px,7vh,64px);height:auto}
+#collection b{position:absolute;right:0;bottom:0;font:16px BoltDigits,Georgia;color:#ffefcb;text-shadow:0 2px 3px black,0 0 4px black}
+@keyframes mint{from{opacity:0;transform:translateY(-10px) rotate(-14deg) scale(1.2)}}
 #mapPicker{font:inherit;background:#170f15;color:#ffdb99;border:1px solid #835c3d;width:80%;padding:.2em;text-align:center;margin-bottom:1vh;cursor:pointer}
 #results>div{width:min(820px,94vw);max-height:98vh;overflow:auto}
 #outcome{font-size:clamp(36px,9vh,100px)}
@@ -112,4 +129,4 @@ article:has(#setup:not([hidden])) nav{display:none}
 <button id=back>Back</button></div></article></main>
 <div id=results><div><div id=outcome></div>
 <svg viewBox="0 0 400 50" fill="none" stroke="currentColor"><path d="M0 25H156L200 9L244 25H400M86 30H170L200 42L230 30H314M200 0V50"/><path fill="currentColor" d="M200 12L208 25L200 38L192 25Z"/></svg>
-<div id=score></div><div id=accuracy></div><div id=voteTitle></div><div id=ballot></div><button disabled id=rematch>Play next</button><button id=return>Main menu</button></div></div>
+<div id=score></div><div id=accuracy></div><div id=collection aria-label="Medals"></div><div id=voteTitle></div><div id=ballot></div><button disabled id=rematch>Play next</button><button id=return>Main menu</button></div></div>
