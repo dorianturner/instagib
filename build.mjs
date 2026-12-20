@@ -21,7 +21,7 @@ for(const file of (await readdir('audio')).sort()){
  if(['crossbow.mp3','creak_1.mp3'].includes(file))continue
  if(!file.endsWith('.mp3'))throw Error('Expected MP3 audio: '+file)
  const key=file.slice(0,-4),bytes=await readFile('audio/'+file)
- if(['confess','delfino','gravity','rightnow','still','you'].includes(key)){
+ if(['brightday','confess','delfino','gravity','proceed','rightnow','somuch','still','voyager','you'].includes(key)){
  tracks[key]=asset(file,bytes)
  if(process.argv.includes('--standalone'))embedded[key]='data:audio/mpeg;base64,'+bytes.toString('base64')
  }else samples[key]=bytes.toString('base64')

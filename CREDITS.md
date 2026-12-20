@@ -5,6 +5,8 @@ The BOLT menu is a staged in-engine capture. Gameplay clips use the game rendere
 - Oppidan — You and I, Gravity, Delfino Square
 - Disclosure — Confess to Me
 - LNRT — Right Now
+- Gramatik — So Much for Love, A Bright Day (Phat Cut), Voyager Twins
+- GRiZMATiK — As We Proceed
 - GLM-RST — Still Love You (Slowed)
 - Revive.mp3 (opening bell trimmed, filtered, pitch raised and faded)
 - Death Sound.mp3, HitMarker.mp3, Near Miss.mp3 and Headshot Sound.m4a

@@ -1,4 +1,4 @@
-const get=id=>document.getElementById(id),buf={},songs=['you','gravity','rightnow','confess','delfino','still'],titles=['Oppidan / You and I','Oppidan / Gravity','LNRT / Right Now','Disclosure / Confess to Me','Oppidan / Delfino Square','GLM-RST / Still Love You (Slowed)']
+const get=id=>document.getElementById(id),buf={},songs=['you','gravity','rightnow','confess','delfino','still','somuch','proceed','brightday','voyager'],titles=['Oppidan / You and I','Oppidan / Gravity','LNRT / Right Now','Disclosure / Confess to Me','Oppidan / Delfino Square','GLM-RST / Still Love You (Slowed)','Gramatik / So Much for Love','GRiZMATiK / As We Proceed','Gramatik / A Bright Day (Phat Cut)','Gramatik / Voyager Twins']
 let duck,timer,ac,out,killBus,deathBus,muted=false,index=-1
 const track=new Audio()
 const source=k=>window.musicURLs[k]
