@@ -254,9 +254,9 @@ function prepare(body,legs){
  }
  const shard=new T.OctahedronGeometry(1)
  for(let j=0;j<230;j++){
- let d=V().randomDirection(),p=d.clone().multiplyScalar(.16),size=.022+Math.random()*.096
+ let d=V().randomDirection(),p=d.clone().multiplyScalar(.16),size=(.022+Math.random()*.096)*(j%4===2?1:1.55)
  let geo=shard.clone().scale(size,.7*size,2.1*size).translate(p.x,p.y,p.z)
- add(geo,p,d.multiplyScalar(3+14*Math.random()).add(V(0,3,0)),new T.Color([0x98072b,0xff1746,0xffb342,0x400b23][j%4]))
+ add(geo,p,d.multiplyScalar(3+(j%4===2?14:17)*Math.random()).add(V(0,3,0)),new T.Color([0x98072b,0xff1746,0xffb342,0x400b23][j%4]))
  }
  let m=mesh(blast,mergeGeometries(pieces),new T.ShaderMaterial({
  uniforms:{t:life,drive},vertexShader:`attribute vec3 pivot,impulse,tint;uniform float t;uniform vec3 drive;varying vec3 v;

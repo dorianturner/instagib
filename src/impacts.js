@@ -97,11 +97,11 @@ function stain(h,w){
  g.dispose();decal.dispose()
 }
 export function splatter(p,d){
- stain(castStone(p,V(0,-1,0),30),2.4+Math.random()*.9)
+ stain(castStone(p,V(0,-1,0),30),4+Math.random()*1.35)
  let hit=castStone(p,d,7)
- if(hit&&hit.normal.y<.85)stain(hit,2.2)
+ if(hit&&hit.normal.y<.85)stain(hit,3.7)
  for(let j=0;j<3;j++){
- let q=d.clone().multiplyScalar(.55+Math.random()).addScaledVector(V().randomDirection(),.48)
- q.y-=.63;stain(castStone(p,q.normalize(),5),.54+Math.random()*.87)
+ let q=d.clone().multiplyScalar(.55+Math.random()).addScaledVector(V().randomDirection(),.61)
+ q.y-=.63;stain(castStone(p,q.normalize(),5),.93+Math.random()*1.4)
  }
 }

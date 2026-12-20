@@ -18,7 +18,7 @@ const image=await readFile('art.png')
 const art=asset('art.png',image)
 const js=asset('game.js',script)
 for(const file of (await readdir('audio')).sort()){
- if(['crossbow.mp3','heavy.mp3','creak_1.mp3','metal_click.mp3','metal_latch.mp3'].includes(file))continue
+ if(['crossbow.mp3','creak_1.mp3','metal_click.mp3','metal_latch.mp3'].includes(file))continue
  if(!file.endsWith('.mp3'))throw Error('Expected MP3 audio: '+file)
  const key=file.slice(0,-4),bytes=await readFile('audio/'+file)
  if(['gravity','white','you'].includes(key)){

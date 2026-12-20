@@ -60,8 +60,10 @@ function prime(){
 }
 export function stop(finish=false){track.pause();clearTimeout(timer);if(finish)timer=setTimeout(()=>ac?.suspend(),1100);else ac?.suspend()}
 const clips={
- shot:[['longbow',.72,1]],flyby:[['flyby',.76,1]],stone:[['impactMining',.15,1.12,.045]],
- enemy:[['longbow',.31,1]],
+ // Lead with string snap, then the mechanism, low impact and a short room reflection.
+ shot:[['longbow',1.05,1],['heavy',.58,1.12,.002],['impactPunch_heavy',.44,.76],['longbow',.16,.87,.074]],
+ flyby:[['flyby',.76,1]],stone:[['impactMining',.15,1.12,.045]],
+ enemy:[['longbow',.34,1],['heavy',.19,1.12,.002]],
  hit:[['normal',1,1]],head:[['head',1.5,1],['impactPunch_heavy',1.14,.72],['impactGlass_medium',.65,1.36,.04]],
  jump:[['footstep_concrete',.34,1.12]],land:[['impactSoft_heavy',.55,1.1]],boost:[['dash',1.27,.9],['cloth_2',.62,1.14]],death:[['death',1,1]]
 }
@@ -71,13 +73,7 @@ export function sound(id,pan=0,strength=1){
  if(!buf[key]||ac.state!=='running')continue
  let b=ac.createBufferSource(),g=ac.createGain(),p=ac.createStereoPanner()
  b.buffer=buf[key];b.playbackRate.value=rate;g.gain.value=vol*strength;p.pan.value=pan
- const when=ac.currentTime+delay
- if(id==='flyby'){
- // Isolate the second bamboo pass. Preserve its recorded pitch and transients.
- g.gain.setValueAtTime(0,when).linearRampToValueAtTime(vol*strength,when+.019)
- g.gain.setValueAtTime(vol*strength,when+.17).linearRampToValueAtTime(0,when+.25)
- b.start(when,.395,.25)
- }else b.start(when)
+ b.start(ac.currentTime+delay)
  b.connect(p).connect(g).connect(id==='death'?deathBus:(id==='head'||id==='hit')?killBus:out)
  }
 }

@@ -4,7 +4,7 @@ The menu illustration was generated for Vesper. The user supplied the following 
 
 - Oppidan — You and I and Gravity
 - Disclosure — White Noise
-- Death Sound.mp3, HitMarker.mp3 and Headshot Sound.m4a
+- Death Sound.mp3, HitMarker.mp3, Near Miss.mp3 and Headshot Sound.m4a
 
 Additional recordings were converted to MP3. The game layers effects and adjusts playback rate and volume.
 
@@ -15,8 +15,7 @@ Dash sample: Swing Woosh by Jofae, CC0, https://freesound.org/people/Jofae/sound
 
 Kenney Impact Sounds is CC0. See licenses/Kenney.txt. Three.js is distributed under the MIT license in licenses/THREE-LICENSE.txt. The npm lockfile pins the other dependencies.
 
-Current shot and near miss (CC0, Freesound high-quality MP3 previews)
+Longbow layer (CC0, Freesound high-quality MP3 previews)
 * Longbow Release 1 by saturdaysoundguy, https://freesound.org/people/saturdaysoundguy/sounds/394178/ (lead-in trimmed during decoding)
-* Arrows Fly By by DigPro120, https://freesound.org/people/DigPro120/sounds/394004/ (one bamboo pass with fades and directional panning)
 
-Previous crossbow shots, creak, latch and click are retained in source only.
+Unused crossbow sample, creak, latch and click are retained in source only.
