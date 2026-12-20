@@ -47,7 +47,7 @@ Streak effects, medals and flourishes are cosmetic. They change neither fire rat
 
 Vote on the results screen. The most votes win. A split picks randomly between the tied maps. Online voting lasts up to 16 seconds. Once both players vote, the remaining time drops to three seconds or less. You can change your vote until the countdown ends. With no votes, all three maps are eligible. Both players choose **Play next** to continue together. In practice your choice decides immediately.
 
-**Find match** starts a warm-up against adaptive Maw. When a human joins, the score resets and a fresh two-minute duel begins. The public queue pairs whoever is waiting. There are no private rooms.
+**Find match** starts a warm-up against adaptive Maw on a uniformly random arena. The first duel uses one of the two warm-up maps, chosen at random if they differ. Bot practice keeps its own map selection. When a human joins, the score resets and a fresh two-minute duel begins. The public queue pairs whoever is waiting. There are no private rooms.
 
 **Play bots** lets you pick an arena and a rival. All seven opponents share one adaptive difficulty with warm-up. After each bot elimination the game adjusts reaction time, tracking, aim error and movement, targeting roughly four bot kills per five player kills. The estimate carries across rematches and resets on reload. Human duels never affect it.
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {WebSocket} from 'ws'
 import server from '../api/duel.js'
-import {winner} from '../src/arenas.js'
+import {winner,arenas} from '../src/arenas.js'
 assert.equal(winner([0,2],()=>0),0)
 assert.equal(winner([0,2],()=>.999),2)
 assert.equal(winner([null,null],()=>.5),1)
@@ -13,6 +13,7 @@ globalThis.setTimeout=(f,ms,...args)=>delay(f,ms===3000?120:[121300,16000].inclu
 server.listen(0,'127.0.0.1')
 await once(server,'listening')
 const host='127.0.0.1:'+server.address().port
+for(let i=0;i<arenas.length;i++)assert.equal(winner([],()=>(i+.5)/arenas.length),i)
 const peers=[0,1].map(()=>new WebSocket('ws://'+host+'/api/duel',{origin:'http://'+host}))
 const send=(i,op,map)=>peers[i].send(JSON.stringify({op,map,version:3}))
 const both=(op,complete=false)=>Promise.all(peers.map(s=>new Promise((resolve,reject)=>{

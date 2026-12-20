@@ -6,7 +6,7 @@ import {enqueue,resetMedals,paintMedals,primeIcons,recap} from './insignia'
 import {reward} from './audio'
 const collection=new Map()
 let awards=[]
-import {arenas,validMap} from './arenas'
+import {arenas,validMap,winner} from './arenas'
 import {controller,styles,adaptiveSkill} from './bot'
 import {network} from './network'
 import {atmosphere,launch,ignite,update,remnant,disturb} from './ambience'
@@ -678,7 +678,7 @@ $('fight').onclick=()=>{
  try{localStorage.setItem('vesper.bot',JSON.stringify({style}))}catch{}
  $('setup').hidden=true;setupPending=false;online=false;loadMap(practice);reset();play.click()
 }
-$('find').onclick=()=>{setupPending=false;online=true;loadMap(practice);reset();play.click()}
+$('find').onclick=()=>{setupPending=false;online=true;loadMap(winner([]));reset();play.click()}
 let chosen=null,myVote=null,voteClock
 const voteButtons=arenas.map((m,i)=>{
  const b=document.createElement('button')
@@ -777,7 +777,7 @@ document.addEventListener('pointerlockchange',async()=>{
  if(generation!==lockGeneration||document.pointerLockElement!==hud)return
  if(online&&!duel){
  if(again&&net.ballot)net.send({op:'ready'})
- else net.connect(again?active:undefined)
+ else net.connect(active)
  }
  $('find').hidden=true
  running=true;menu.classList.add('away');$('results').classList.remove('show');last=performance.now()
