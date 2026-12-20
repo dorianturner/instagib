@@ -1,0 +1,51 @@
+# Vesper
+
+A first-person, one-hit crossbow duel for desktop browsers. Play offline against Maw or choose **Find match** to warm up against a bot while waiting for a human. A human match starts with a fresh score and two minutes on the clock. First to 20 wins.
+
+## Run locally
+
+Install Node.js 22 or 24 and npm. From the repository root run
+
+```sh
+npm ci
+npm run dev
+```
+
+Open http://127.0.0.1:8766 in a WebGL2 browser. If the existing PC host is using that port, use `PORT=8872 npm run dev` and visit http://127.0.0.1:8872. The server serves only built files and the duel socket. The default listener is loopback.
+
+- `npm run build` generates the static client in `dist/`. Music is delivered separately. Small effects are embedded so they can be decoded before play.
+- `npm start` serves the existing build.
+- `npm test` after building checks the sound manifest, match pairing, disconnect handling and movement playback under simulated delays.
+- `npm run standalone` also creates `Vesper.html` with all audio embedded for offline bots. In a browser opened via file, matchmaking targets the original local relay at port 8766.
+
+## GitHub and Vercel
+
+The root is the project. Use Git to push the tracked files to a private repository. Do not upload the entire workstation folder by dragging it into GitHub. Local archives, dependencies and generated files are excluded. See [credits](CREDITS.md) before sharing recordings.
+
+1. Import the repository into Vercel with the root directory set to `.` and the framework preset set to Other.
+2. Use the checked-in `vercel.json` settings. The build runs `npm run build` with output directory `dist`. Keep Fluid compute enabled. The Node function in `api/duel.js` serves the WebSocket at `/api/duel`. No API key or tunnel address is embedded.
+3. Deploy and open the same deployment URL in two browsers. Choose **Find match** on both. Verify the timer resets, both see **Duel**, and an elimination updates both scoreboards.
+
+### Matchmaking limits
+
+The default queue, player histories and rooms live in a single function instance. Players routed to different instances cannot meet. A function timeout or disconnect can end a match and put players back in warm-up. The waiting socket reconnects after 148 seconds on Vercel to leave time for a two-minute round. This is a casual, client-assisted game, with server-side timing and plausibility checks. It has no account service, persistent rankings or competitive anti-cheat.
+
+For reliable shared matchmaking across instances, run one persistent Node process from this repository with `npm ci && npm run build && npm start`. Route secure WebSocket traffic to `/api/duel` on that process. Set `GAME_ORIGIN` on the relay to the exact HTTPS game origin without a trailing slash. Set the Vercel build variable `VESPER_RELAY` to the public `wss://` address including `/api/duel` and redeploy. Preserve the Host and Origin headers and allow upgrades. The relay URL is public client configuration. Do not put credentials there. A relay hosted on a PC only works while the PC and its external route are running.
+
+[Vercel WebSocket documentation](https://vercel.com/docs/functions/websockets) · [Project configuration](https://vercel.com/docs/project-configuration/vercel-json)
+
+## Controls
+
+WASD moves. Space jumps or respawns. Left click fires or respawns. Right click launches you away from the aimed surface. Hold left Shift to zoom. M mutes music and N changes tracks. R restarts bot games. Esc opens the menu. Live matches keep running while the menu is open.
+
+## Audio
+
+Every runtime recording is MP3. Replace a recording in `audio/` under the same filename and rebuild. The death cue uses `audio/death.mp3` alone at normal speed. Death, hit and headshot effects trim quiet lead-ins from decoded audio in memory. A local hit cue can precede server confirmation. The server decides the score.
+
+## Combat feedback and duel chat
+
+F tosses the crossbow through a full backflip. Shooting cancels the flourish immediately. A confirmed elimination while the shooter was airborne at the moment of firing adds gold wings, a shockwave and the same toss. It has no scoring, camera or reload advantage.
+
+Enter opens text chat during a human duel. Press Enter again to send or submit an empty line to cancel. Movement and firing inputs are disabled while typing. Chat stays within the current pair. The server limits messages to 140 characters and one per 450 ms. Messages disappear from the display after 6.7 seconds.
+
+Open extras/bolts.html for the shot, reload and near miss players. Open extras/sounds.html locally to review external sound references and save your preferences. No preview audio is bundled. Clear rights before using any game recordings.

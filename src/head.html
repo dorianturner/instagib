@@ -1,0 +1,67 @@
+<!doctype html><html lang=en><meta charset=utf-8><link rel=icon href="data:,"><title>VESPER</title>
+<style>
+*{box-sizing:border-box}body{background:#090504;margin:0;overflow:hidden;color:#ffe6b7;font:15px system-ui}canvas,main,#edges{position:absolute;inset:0}#edges{pointer-events:none;background:radial-gradient(ellipse,#08031900 45%,#08031385);transition:box-shadow 150ms}
+main{display:flex;align-items:center;background:linear-gradient(90deg,#08040386,#080403a8 28%,transparent 53%),url(ART) center/cover;padding-left:3vw}
+article{width:38vw;text-align:center;animation:rise .55s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+h1{font:normal 8.2vw/1 Georgia;letter-spacing:.056em;margin:0 -.06em 0 0;background:linear-gradient(#fffce4 20%,#ffcb84 68%,#bc613a);background-clip:text;color:transparent;filter:drop-shadow(0 6px 16px #560b00)}
+svg{display:block;margin:auto;width:72%;height:6vh}
+button{display:block;position:relative;width:80%;margin:6px auto;border:0;padding:13px 0;font:600 clamp(12px,1.02vw,19px) Georgia;letter-spacing:.24em;text-transform:uppercase;color:#dfbf96;background:transparent;cursor:pointer;transition:.18s}
+button:hover,button:focus-visible{color:white;text-shadow:0 0 13px #fa763a;letter-spacing:.32em}
+#find{margin:3vh auto 1.7vh;background:linear-gradient(90deg,transparent,#8e1a0dcc,#8e1a0dcc,transparent);border-block:1px solid;border-image:linear-gradient(90deg,transparent,#ffbe70,transparent) 1;color:#fff3c8;font-size:clamp(16px,1.45vw,25px)}
+#find:before,#find:after{content:'✦';position:absolute;left:12%;color:#ffae5d}#find:after{left:auto;right:12%}
+[hidden]{display:none!important}#tag:empty,#note:empty{display:none}#tag{display:block;font:17px Georgia;margin:15px auto}
+#options{background:#0b0605e8;padding:1.6vw;border-block:1px solid #a7663e}
+section,label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:9px 0}
+section{display:grid;grid-template-columns:1fr 1fr;text-align:right;border-bottom:1px solid #6c452f;padding-bottom:12px}
+kbd{text-align:left;color:#ffb478;font:bold 13px system-ui}
+input{accent-color:#e89351;width:45%}#song{font-size:11px;letter-spacing:.12em;width:100%}
+article:has(#options:not([hidden])) h1,article:has(#options:not([hidden])) svg,article:has(#options:not([hidden])) nav{display:none}
+@media(max-height:550px){#options{font-size:12px;max-height:95vh;overflow:auto}}
+@font-face{font-family:VesperDigits;src:local('Old English Text MT'),local('UnifrakturCook'),local('Castellar')}
+main,#results{transition:opacity .38s ease,visibility .38s}
+main.away,#results{opacity:0;pointer-events:none;visibility:hidden}
+#results{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:radial-gradient(ellipse,#1309187d,#07050ded 81%);color:#ffdc99}
+#results.loss{background:radial-gradient(ellipse,#32041188,#09030aef 81%);color:#ff9776}
+#results.show{opacity:1;visibility:visible;pointer-events:auto}
+#results>div{width:min(560px,88vw);transform:translateY(20px);transition:transform .8s ease}
+#results.show>div{transform:none}
+#outcome{font:clamp(52px,12vh,132px)/1.18 'Old English Text MT',Georgia;text-shadow:0 0 42px #bd321d}
+#score{font:clamp(42px,9vh,96px)/1.2 VesperDigits,Georgia;color:#fff0ca;white-space:pre}
+#accuracy{font:23px VesperDigits,Georgia;margin:1vh 0 5vh}
+#rematch{border-block:1px solid;border-image:linear-gradient(90deg,transparent,#dfab66,transparent) 1;background:linear-gradient(90deg,transparent,#861d0d9c,transparent)}
+#options:not([hidden]),nav{animation:rise .26s ease}
+body,h1,button,kbd,#song,#tag,#options{font-family:VesperDigits,Georgia,serif;font-weight:400;text-transform:none;letter-spacing:.035em}
+body,#options,kbd,button{font-size:clamp(18px,1.6vw,30px)}
+h1{font-size:10vw}
+#find{font-size:clamp(24px,2.35vw,42px)}
+#song{font-size:clamp(17px,1.42vw,25px)}
+button:hover,button:focus-visible{letter-spacing:.07em}
+.setting{display:grid;align-items:center;grid-template-columns:29% 9% 1fr 9% 16%;text-align:left;margin:1vh 0}
+.setting button,#steps button{padding:0;margin:0;width:100%;line-height:1.45}
+.setting button{font:26px Georgia;color:#ffc788}
+.setting output{text-align:right;font-variant-numeric:tabular-nums}
+#steps{display:flex;width:62%;margin:0 auto 1.7vh}
+#steps [aria-pressed=true]{color:#fff1b8;border-block:1px solid #bc794f;background:#89251578}
+input[type=range]{appearance:none;width:100%;height:9px;margin:0;border:1px solid #995632;cursor:pointer;background:linear-gradient(to right,#ffc87c var(--fill),#291113 var(--fill))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:12px;transform:rotate(45deg);background:#ffdb9e;border:2px solid #85331a}
+#options{max-height:94vh;overflow:auto}
+@media(max-width:1000px){article{width:40vw}}
+#start{font-size:clamp(20px,1.95vw,38px)}
+@media(max-height:660px){nav button{padding:6px 0;margin:2px auto}h1{font-size:16vh}}
+#messages{position:fixed;left:18px;bottom:6vh;width:min(34vw,440px);pointer-events:none;color:#fff1d0;font:16px/1.38 Georgia;text-shadow:0 1px 3px black}
+#feed div{background:linear-gradient(90deg,#100c15c7,transparent);margin:3px 0;padding:4px 9px;overflow-wrap:anywhere;animation:fadeChat 6.7s forwards}
+#feed b{color:#ffbe73;margin-right:6px}
+#chat{width:100%;padding:8px 10px;border:0;border-bottom:1px solid #f9c187;background:#100913e3;color:#fff1d0;outline:none;font:17px Georgia}
+@keyframes fadeChat{0%,80%{opacity:1}100%{opacity:0}}
+</style><body><canvas id=screen></canvas><div id=edges></div><canvas id=hud></canvas>
+<div id=messages><div id=feed aria-live=polite></div><input hidden id=chat placeholder="Duel chat" maxlength=140 autocomplete=off aria-label="Duel chat"></div>
+<main><article><h1>Vesper</h1>
+<svg viewBox="0 0 400 50" fill="none" stroke="#f2b971"><path d="M0 24H152L188 16L200 4L212 16L248 24H400M104 29H161L192 25L200 48L208 25L239 29H296M170 13L200 24L230 13M200 4V48"/><path d="M200 13L206 23L200 36L194 23Z" fill="#f05320"/></svg>
+<nav><b id=tag></b><button id=find>Find match</button><button id=start>Play bots</button><button id=settings>Settings</button><button id=controls>Controls</button><button id=home hidden>Main menu</button><small id=note></small></nav>
+<div id=options hidden><section id=guide><kbd>W A S D</kbd>Move<kbd>Space</kbd>Jump / Respawn<kbd>Right click</kbd>Rocket jump<kbd>Left Shift</kbd>Zoom<kbd>Left click</kbd>Fire / Respawn<kbd>R / Esc</kbd>Bot restart / Menu<kbd>M / N</kbd>Mute / Next track<kbd>F</kbd>Flourish<kbd>Enter</kbd>Duel chat</section>
+<div id=sliders><div id=steps><button value=1 aria-pressed=true>1%</button><button value=5>5%</button><button value=10>10%</button></div><div class=setting>Sensitivity<input id=sense type=range min=2 max=30 value=16></div><div class=setting>Effects<input id=fx type=range min=0 max=100 value=70></div><div class=setting>Music<input id=music type=range min=0 max=100 value=36></div><div class=setting>Resolution<input id=res type=range min=50 max=100 value=80 step=5></div><button id=song></button></div>
+<button id=back>Back</button></div></article></main>
+<div id=results><div><div id=outcome></div>
+<svg viewBox="0 0 400 50" fill="none" stroke="currentColor"><path d="M0 25H156L200 9L244 25H400M86 30H170L200 42L230 30H314M200 0V50"/><path fill="currentColor" d="M200 12L208 25L200 38L192 25Z"/></svg>
+<div id=score></div><div id=accuracy></div><button id=rematch>Rematch</button><button id=return>Main menu</button></div></div>

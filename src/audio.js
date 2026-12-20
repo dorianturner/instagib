@@ -1,0 +1,84 @@
+const get=id=>document.getElementById(id),buf={},songs=['you','gravity','white'],titles=['Oppidan / You and I','Oppidan / Gravity','Disclosure / White Noise']
+let duck,timer,ac,out,killBus,deathBus,muted=false,index=0
+const track=new Audio()
+const source=k=>window.musicURLs[k]
+function select(i){index=i;track.src=source(songs[i]);get('song').textContent=titles[i]+'    ⏭';if(document.pointerLockElement)track.play()}
+if(window.musicURLs.you)select(0)
+else {get('song').hidden=true;get('music').parentElement.hidden=true}
+track.onended=()=>select((index+1)%songs.length)
+get('song').onclick=()=>window.musicURLs.you&&select((index+1)%songs.length)
+function levels(){track.volume=muted?0:get('music').value*.006;if(out)for(const bus of [out,killBus,deathBus])bus.gain.value=get('fx').value*.014}
+get('music').oninput=get('fx').oninput=levels
+export function toggle(){muted=!muted;levels()}
+// Trim decoded PCM, including codec padding. Keep a 2 ms lead-in with a
+// short ramp to retain the attack without a discontinuity on the first sample.
+function trimHit(key,b){
+ if(key!=='normal'&&key!=='head'&&key!=='death'&&key!=='longbow')return b
+ let onset=b.length
+ for(let i=0;i<b.numberOfChannels;i++){
+ const data=b.getChannelData(i)
+ for(let j=0;j<onset;j++)if(Math.abs(data[j])>=(key==='longbow'?.03:.1)){onset=j;break}
+ }
+ const cut=onset-Math.round(.002*b.sampleRate)
+ if(cut<=0||onset===b.length)return b
+ const clip=ac.createBuffer(b.numberOfChannels,b.length-cut,b.sampleRate)
+ for(let i=0;i<b.numberOfChannels;i++){
+ const data=clip.getChannelData(i)
+ data.set(b.getChannelData(i).subarray(cut))
+ const ramp=Math.min(data.length,Math.round(.0008*b.sampleRate))
+ for(let j=0;j<ramp;j++)data[j]*=j/ramp
+ }
+ return clip
+}
+function prime(){
+ if(!ac){
+ ac=new AudioContext({latencyHint:'interactive'})
+ // Trim hits and deaths after compression, keeping the music and weapon levels intact.
+ // Reserve headroom for simultaneous transients. The curve is linear up to 0.90.
+ const sum=ac.createGain(),guard=ac.createWaveShaper()
+ sum.gain.value=.25
+ guard.curve=Float32Array.from({length:8193},(_,i)=>{
+ const x=(i-4096)/1024,a=Math.abs(x)
+ return a<=.9?x:Math.sign(x)*(.9+.095*Math.tanh((a-.9)/.095))
+ })
+ sum.connect(guard).connect(ac.destination)
+ function bus(db){
+ const input=ac.createGain(),trim=ac.createGain()
+ trim.gain.value=10**(db/20)
+ input.connect(ac.createDynamicsCompressor()).connect(trim).connect(sum)
+ return input
+ }
+ out=bus(0);killBus=bus(3);deathBus=bus(-3)
+ for(let k of Object.keys(window.samples))if(!songs.includes(k)){
+ let raw=Uint8Array.from(atob(window.samples[k]),s=>s.charCodeAt(0))
+ ac.decodeAudioData(raw.buffer).then(b=>buf[k]=trimHit(k,b)).catch(e=>console.error(k,e))
+ }
+ }
+ }
+ prime()
+ export function start(){clearTimeout(timer);levels();ac.resume();if(window.musicURLs.you)track.play().catch(e=>{if(e.name!=='AbortError')console.error(e)})
+}
+export function stop(finish=false){track.pause();clearTimeout(timer);if(finish)timer=setTimeout(()=>ac?.suspend(),1100);else ac?.suspend()}
+const clips={
+ shot:[['longbow',.72,1]],flyby:[['flyby',.76,1]],stone:[['impactMining',.15,1.12,.045]],
+ enemy:[['longbow',.31,1]],
+ hit:[['normal',1,1]],head:[['head',1.5,1],['impactPunch_heavy',1.14,.72],['impactGlass_medium',.65,1.36,.04]],
+ jump:[['footstep_concrete',.34,1.12]],land:[['impactSoft_heavy',.55,1.1]],boost:[['dash',1.27,.9],['cloth_2',.62,1.14]],death:[['death',1,1]]
+}
+export function sound(id,pan=0,strength=1){
+ if(id==='head'||id==='hit'){clearTimeout(duck);track.volume*=.34;duck=setTimeout(levels,480)}
+ for(let [key,vol,rate,delay=0] of clips[id]){
+ if(!buf[key]||ac.state!=='running')continue
+ let b=ac.createBufferSource(),g=ac.createGain(),p=ac.createStereoPanner()
+ b.buffer=buf[key];b.playbackRate.value=rate;g.gain.value=vol*strength;p.pan.value=pan
+ const when=ac.currentTime+delay
+ if(id==='flyby'){
+ // Isolate the second bamboo pass. Preserve its recorded pitch and transients.
+ g.gain.setValueAtTime(0,when).linearRampToValueAtTime(vol*strength,when+.019)
+ g.gain.setValueAtTime(vol*strength,when+.17).linearRampToValueAtTime(0,when+.25)
+ b.start(when,.395,.25)
+ }else b.start(when)
+ b.connect(p).connect(g).connect(id==='death'?deathBus:(id==='head'||id==='hit')?killBus:out)
+ }
+}
+if(location.hash==='#inspect')window.mix=()=>[track.currentTime,index,Object.keys(buf)]

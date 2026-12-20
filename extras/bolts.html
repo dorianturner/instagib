@@ -1,0 +1,25 @@
+<!doctype html><meta charset=utf-8><title>Vesper • Bolt auditions</title>
+<style>
+body{background:#101116;color:#efdfbd;max-width:1180px;margin:auto;padding:4vw;font:16px Georgia}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(308px,1fr));gap:22px}
+article{padding:14px;background:#1c1d24;border:1px solid #48404a;margin-bottom:14px;border-radius:7px}
+article:has(:checked){border-color:#e9ad68;background:#302429}
+iframe{width:100%;height:124px;border:0;background:#171820}
+h1,h2{font-weight:400}h1{font-size:40px;margin:0}a{color:#ffcb86}label{display:block;cursor:pointer;font-size:19px}input{accent-color:#f49d62}
+p,small{color:#c0babe;font:14px/1.5 system-ui}small{display:block;margin-top:8px}footer{position:sticky;bottom:0;padding:18px;background:#14151bf5;border-top:1px solid #ae7958}
+</style>
+<h1>Vesper / Bolt auditions</h1><p>Pick one per column. Freesound hosts the previews. Open the source for the full recording and license.</p>
+<main></main><footer>Selections &nbsp; <output></output></footer>
+<script>
+const groups=[
+['Shot',['S1','Pistol crossbow','Tairblenn',540406,'Skip to the last two shots. Same bow as R1.'],['S2','Trap snap','Ali_6868',384906,'Mousetrap foley for a tight, dry release.'],['S3','Longbow','saturdaysoundguy',394178,'A real string release for more twang.']],
+['Reload',['R1','Cocking lever','Tairblenn',540406,'Listen to the opening lever and bolt loads.'],['R2','Bolt action','Yin_Yang_Jake007',406111,'One metallic pull and lock from the sequence.'],['R3','Ratchet','Rudmer_Rotteveel',591529,'Two or three clicks for a quick winding action.']],
+['Near miss',['N1','Arrow fly-by','LiamG_SFX',322218,'Short pitched pass. Noncommercial only.','BY-NC 4.0'],['N2','Air cut','martian',178832,'Fast phased whoosh for the edge of a miss.'],['N3','Bullet pass','Audionautics',134024,'Pitched vehicle passes for a heavier zip.','BY 3.0']]];
+for(const [name,...items] of groups){
+ document.querySelector('main').insertAdjacentHTML('beforeend','<section><h2>'+name+'</h2>'+items.map(([code,title,user,id,note,license='CC0'])=>
+ `<article><label><input type=radio name="${name}" value="${code}"> ${code} · ${title}</label><p>${note}</p><iframe title="${code}" src="https://freesound.org/embed/sound/iframe/${id}/simple/full_size/"></iframe><small><a target="_blank" rel="noopener" href="https://freesound.org/people/${user}/sounds/${id}/">${user} ↗</a> · ${license}</small></article>`).join('')+'</section>')
+}
+function update(){const picks=Array.from(document.querySelectorAll(':checked'),i=>i.value).join(' / ');document.querySelector('output').value=picks||'—';try{localStorage.boltChoices=picks}catch{}}
+try{for(const i of document.querySelectorAll('input'))i.checked=(localStorage.boltChoices||'').includes(i.value)}catch{}
+document.onchange=update;update()
+</script>
