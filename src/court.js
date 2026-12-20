@@ -403,10 +403,11 @@ function rose(x,y,z,r,ang){
 }
 function vault(x,y,z,w,h,angle=0){
  let g=group(arch);g.position.set(x,y,z);g.rotation.y=angle
+ const segments=arenaId.value===3?10:20
  for(let k of [-1,1]){
  let curve=new T.QuadraticBezierCurve3(V(k*w,0,0),V(k*w,h*.63,0),V(0,h,0))
- mesh(g,new T.TubeGeometry(curve,20,.34,8,false),trim)
- for(let sign of [-1,1])mesh(g,new T.TubeGeometry(curve,20,.075,6,false),brass,0,0,sign*.34)
+ mesh(g,new T.TubeGeometry(curve,segments,.34,segments===10?6:8,false),trim)
+ for(let sign of [-1,1])mesh(g,new T.TubeGeometry(curve,segments,.075,segments===10?4:6,false),brass,0,0,sign*.34)
  }
 }
 function pier(x,z,h){
@@ -791,6 +792,8 @@ function twinSaints(){
  }
  return material
  }
+ const chainLink=new T.TorusGeometry(.139,.037,4,7)
+ const drop=new T.SphereGeometry(1,8,6)
  const gold=mineral(0xb08046),ivory=0x968064
  function drum(x,z,r,lo,hi,c){
  mesh(arch,new T.CylinderGeometry(r,r,hi-lo,64),c,x,(hi+lo)/2,z)
@@ -810,7 +813,7 @@ function twinSaints(){
  vault(x+19.5*u,1,19.5*v,4.45,11.5,ang)
  tube(arch,trim,x+20*dx,18,20*dz,.32,36)
  const arc=new T.QuadraticBezierCurve3(V(x+19.95*dx,35,19.95*dz),V(x+19*dx,46,19*dz),V(x,45.8,0))
- mesh(arch,new T.TubeGeometry(arc,20,.18,8),trim)
+ mesh(arch,new T.TubeGeometry(arc,10,.18,5),trim)
  }
  for(let r of [3,6,11])ring(arch,gold,x,45.75,0,r,.12,true,true)
  for(let r of [7.4,7.65,11.9,12.5])ring(arch,brass,x,.015,z,r,.035,true,true)
@@ -855,7 +858,7 @@ function twinSaints(){
  mesh(g,new T.OctahedronGeometry(.56),gold,k*2.86,13.75,3.02).scale.y=1.52
  for(let i=0;i<15;i++){
  const t=i/15
- const link=mesh(g,new T.TorusGeometry(.139,.037,4,9),brass,k*2.86*t,11.6+2.15*t*t,4.65-1.63*t*t)
+ const link=mesh(g,chainLink,brass,k*2.86*t,11.6+2.15*t*t,4.65-1.63*t*t)
  link.rotation.set(i%2?.95:0,k*t*.69,k*t*.85,'YZX');link.scale.x=1.32
  }
  }
@@ -877,7 +880,7 @@ function twinSaints(){
  contact(cx,cz,r,0,h);drum(cx,cz,r,0,h,ivory)
  for(let j=0;j<21;j++){
  let a=j*2.4,l=.25+2*rnd()**3
- ball(arch,ivory,cx+r*cos(a),h-l,cz+r*sin(a),.18).scale.y=l
+ mesh(arch,drop,ivory,cx+r*cos(a),h-l,cz+r*sin(a)).scale.set(.18,l,.18)
  }
  for(let y of [.2,.58,1.5])ring(arch,brass,cx,y,cz,r,.11,true,true)
  tube(arch,black,cx,h+.22,cz,.11,.53)
