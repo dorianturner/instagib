@@ -12,14 +12,15 @@ export const levels=[
  ['Revenant',.15,24,10,.16,.94,.96,.66]
 ]
 // Share one continuous estimate across opponents and rematches in this session.
-// A player kill adds .45 of a step, a death removes .55. Equilibrium is 55%.
+// Target four bot kills per five player kills. Only adjust future decisions.
+const targetShare=1/(1+.8)
 export function adaptiveSkill(){
  let rating=1,rounds=0
  return {
    get rating(){return rating},
    record(playerKill){
      const step=.19+.24*Math.exp(-rounds++/9)
-     rating=clamp(rating+step*(Number(playerKill)-.55),0,3)
+     rating=clamp(rating+step*(Number(playerKill)-targetShare),0,3)
    }
  }
 }
@@ -103,7 +104,7 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  const p=b.p.clone();p.y+=.96
  const d=p.clone().sub(eye),r=d.length();d.normalize()
  const focus=d.dot(view)
- const visible=!b.dead&&r<58&&focus>-.14&&!cast(eye,d,r-.24)
+ const visible=!b.dead&&r<58&&focus>-.14&&!cast(eye,d,r-.24,true)
  const due=t+delay+(focus<.48?.095:0)
  obs.push({at:Math.max(due,obs.at(-1)?.at||0),t,visible,p,ground:b.ground,safe:b.safe>t})
  }
@@ -457,5 +458,5 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  pose.flip=clamp((flourish-t)/.76,0,1)
  }
  return {spawn,playerSpawn,hear,result,tick,persona,name,style,
- info:()=>({name,persona,task,seen,mood,streak,habits:{...habits},ready,range,life,learning:learn})}
+ info:()=>({rating:difficulty?.rating,name,persona,task,seen,mood,streak,habits:{...habits},ready,range,life,learning:learn})}
 }

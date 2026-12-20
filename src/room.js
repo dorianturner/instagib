@@ -1,12 +1,16 @@
 // Environmental mix. Update controls at 30 Hz and ramp on the audio clock.
 import {V,clamp,cam,arenaId} from './world'
 import {wall} from './motion'
-let ac,buf,out,bed,send,delay,feedback,filter,room=-1,last=-1,next=0,pass=0,turn=0,previous=0
+let ac,buf,out,bed,send,delay,feedback,filter,room=-1,last=-1,pass=0,turn=0,previous=0
 const loops=new Map(),dir=V(),source=V(),right=V(),side=V()
 const feet=[{},{}]
 export function acoustics(context,buffers,bus){
  ac=context;buf=buffers;out=bus
- bed=ac.createGain();bed.connect(out)
+ // Keep the low storm bed separate from footfalls, weapon transients and music.
+ bed=ac.createGain()
+ const low=ac.createBiquadFilter()
+ low.type='lowpass';low.frequency.value=365;low.Q.value=-3
+ bed.connect(low).connect(out)
  send=ac.createGain();delay=ac.createDelay(.25);feedback=ac.createGain()
  filter=ac.createBiquadFilter();filter.frequency.value=2900
  send.connect(delay).connect(filter).connect(out)
@@ -26,7 +30,7 @@ export function silence(){
 const joined=new WeakSet()
 function seamless(buffer){
  if(joined.has(buffer))return
- const n=Math.floor(buffer.sampleRate*.09),offset=buffer.length-n
+ const n=Math.floor(buffer.sampleRate*.6),offset=buffer.length-n
  for(let k=0;k<buffer.numberOfChannels;k++){
  const pcm=buffer.getChannelData(k)
  for(let j=0;j<n;j++)pcm[j+offset]+=(pcm[j]-pcm[j+offset])*j/n
@@ -38,14 +42,14 @@ function layer(key,volume,rate,pan=0){
  let l=loops.get(key)
  if(!l){
  const src=ac.createBufferSource(),gain=ac.createGain(),p=ac.createStereoPanner()
- seamless(buf[key]);src.buffer=buf[key];src.loop=true;src.loopStart=.09;gain.gain.value=0
+ seamless(buf[key]);src.buffer=buf[key];src.loop=true;src.loopStart=.6;gain.gain.value=0;src.playbackRate.value=rate
  src.connect(p).connect(gain).connect(bed);src.start(0,Math.random()*src.buffer.duration)
- l={src,gain,p};loops.set(key,l)
+ l={src,gain,p,vol:-1,pan:9,rate:0};loops.set(key,l)
  }
  const now=ac.currentTime
- l.gain.gain.setTargetAtTime(volume,now,.09)
- l.p.pan.setTargetAtTime(pan,now,.06)
- l.src.playbackRate.setTargetAtTime(rate,now,.11)
+ if(Math.abs(volume-l.vol)>.003)l.gain.gain.setTargetAtTime(l.vol=volume,now,.13)
+ if(Math.abs(pan-l.pan)>.01)l.p.pan.setTargetAtTime(l.pan=pan,now,.17)
+ if(Math.abs(rate-l.rate)>.007)l.src.playbackRate.setTargetAtTime(l.rate=rate,now,.18)
 }
 function cue(key,volume,rate,pan=0,wait=0,bus=bed,cut=0){
  if(!buf[key]||volume<.002)return
@@ -123,7 +127,7 @@ export function listen(t,me,foe){
  if(ac.state!=='running'||t>=last&&t-last<.033)return
  const id=arenaId.value
  if(t<last||room!==id){
- silence();room=id;last=t;next=t+3;pass=turn=previous=0
+ silence();room=id;last=t;pass=turn=previous=0
  for(const f of feet){f.distance=0;f.ground=undefined}
  delay.delayTime.value=[.119,.078,.057][id]
  feedback.gain.value=[.53,.42,.26][id]
@@ -133,42 +137,23 @@ export function listen(t,me,foe){
  last=t;right.setFromMatrixColumn(cam.matrixWorld,0)
  const p=me.p,v=me.v,s=me.dead?0:v.length(),rush=clamp((s-5)/24,0,1)
  const drift=Math.sin(t*.46),height=clamp(p.y/21,0,1)
- layer('draft',.19+height*.15+rush*(me.ground?.32:.86),.49+.68*rush+.05*drift,.16*drift)
- if(id===1){
- const r=Math.hypot(p.x,p.z),hot=1/(1+.24*Math.abs(r-7))
- layer('furnace',.074+.19*hot,.73+.04*drift,bearing(source.set(0,2,0))*.75)
- }else if(id===2){
- const k=p.x<0?-1:1
- source.set(16*k,0,6*k)
- layer('stream',.62/(1+.15*p.distanceTo(source)),.88,bearing(source))
- layer('rain',Math.abs(p.x)<4&&Math.abs(p.z)<5&&p.y<8?.19:.56,.96)
- }else{
- layer('furnace',.035+.024*drift,.38,.35*drift)
- layer('rain',.13+.04*drift,.47,-.3*drift)
- }
+ const shelter=id===2&&Math.abs(p.x)<4&&Math.abs(p.z)<5&&p.y<8
+ const volume=(shelter?.108:.174)+height*.046+.014*drift
+ layer('rumble',volume+rush*(me.ground?.09:.24),(.84-id*.066)+rush*.21,.075*drift)
  if((old<12.58&&phase>=12.58)||(old<38.18&&phase>=38.18)){
- const pan=phase<20?-.54:.53
- if(id===1){cue('furnace',.22,1.7,pan);cue('dash',1.6,.54,pan)}
- else{cue('thunder',id===2?.32:.22,.93,pan);cue('impactMining',.12,.64,-pan,.54)}
- }
- if(t>=next){
- next=t+4+Math.random()*6
- const pan=Math.random()*1.6-.8
- if(id===2)cue('drip',.52,.65+Math.random()*.52,pan)
- else if(id===1){cue('mail',.35,.53,pan);cue('dash',1.4,.4,pan,.26)}
- else{cue('metal_press',.13,.45,pan);cue('mail',.19,.39,pan,.11);cue('cloth_2',.34,.36,pan,.1)}
+ cue('thunder',shelter?.079:.136,phase<20?.78:.69,phase<20?-.23:.22)
  }
  stride(me,0,dt,t);stride(foe,1,dt,t)
  const lateral=v.dot(right)
  if(!me.dead&&t>turn&&Math.abs(lateral-previous)>2.5){
- cue('cloth_2',.39,1.07,Math.sign(lateral)*.26);turn=t+.36
+ cue('cloth_2',.31,1.07,Math.sign(lateral)*.26,0,out);turn=t+.36
  }
  previous=lateral
  if(t>pass&&s>12&&v.x*v.x+v.z*v.z>36){
  side.set(-v.z,0,v.x).normalize()
  for(const k of [-1,1]){
  if(wall(cam.position,side.multiplyScalar(k))<1.75){
- cue('dash',.85,.85+ rush*.32,side.dot(right));pass=t+.53;break
+ cue('dash',.85,.85+ rush*.32,side.dot(right),0,out);pass=t+.53;break
  }
  side.multiplyScalar(k)
  }

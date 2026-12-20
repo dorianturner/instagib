@@ -1,6 +1,21 @@
 import {acoustics,echo,silence} from './room'
 const get=id=>document.getElementById(id),buf={},songs=['you','gravity','rightnow','confess','delfino','still','somuch','proceed','brightday','voyager'],titles=['Oppidan / You and I','Oppidan / Gravity','LNRT / Right Now','Disclosure / Confess to Me','Oppidan / Delfino Square','GLM-RST / Still Love You (Slowed)','Gramatik / So Much for Love','GRiZMATiK / As We Proceed','Gramatik / A Bright Day (Phat Cut)','Gramatik / Voyager Twins']
 let duck,timer,ac,out,killBus,deathBus,muted=false,index=-1
+// Unpack offline tracks once, before gameplay. Keep megabyte-long data URLs
+// out of media events, the JS bundle and input retry handlers.
+function decode(text){
+ if(Uint8Array.fromBase64)return Uint8Array.fromBase64(text)
+ const raw=atob(text),bytes=new Uint8Array(raw.length)
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+ return bytes
+}
+if(window.BOLT_STANDALONE){
+ for(const tag of document.querySelectorAll('script[data-track]')){
+ const mp3=new Blob([decode(tag.textContent)],{type:'audio/mpeg'})
+ window.musicURLs[tag.dataset.track]=URL.createObjectURL(mp3)
+ tag.remove()
+ }
+}
 const track=new Audio()
 const source=k=>window.musicURLs[k]
 function select(i){index=i;track.src=source(songs[i]);get('song').textContent=titles[i]+'    ⏭';playMusic()}
@@ -14,7 +29,7 @@ function nextSong(){
  select(bag.splice(slot,1)[0])
 }
 function playMusic(){
- if(!track.src||!track.paused)return
+ if(index<0||!track.paused)return
  track.play().catch(e=>{if(e.name!=='AbortError'&&e.name!=='NotAllowedError')console.warn(e)})
 }
 track.volume=get('music').value*.006
@@ -68,7 +83,7 @@ function prime(){
  out=bus(0);killBus=bus(3);deathBus=bus(-3);awardBus=bus(4)
  acoustics(ac,buf,out)
  for(let k of Object.keys(window.samples))if(!songs.includes(k)){
- let raw=Uint8Array.from(atob(window.samples[k]),s=>s.charCodeAt(0))
+ const raw=decode(window.samples[k])
  ac.decodeAudioData(raw.buffer).then(b=>buf[k]=trimHit(k,b)).catch(e=>console.error(k,e))
  }
  }

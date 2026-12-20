@@ -14,12 +14,13 @@ import {indexStone,near,castStone} from './surface'
 import {settleBolts,clean,lodge,count,splatter,bloodVertices} from './impacts'
 import {V,pi,TAU,cos,sin,clamp,scene,cam,gl,blocks,arenaId} from './world'
 import {lightFrame,fadeLights,flareAt,court,flames} from './court'
-import {indexBlocks,motion,floor,wall,intersect} from './motion'
+import {indexTargets,indexBlocks,motion,floor,wall,intersect} from './motion'
 import {wave,explode,crossbow,knight,trace,shatter,animate,hand,eye} from './actors'
 import {start,stop,sound,toggle} from './audio'
 const $=id=>document.getElementById(id),hud=$('hud'),c=hud.getContext('2d'),menu=document.querySelector('main'),play=$('start')
 let restart=0,land=0,rebirth=0,veil=0,victory=0,zoom=0,banner='',bannerUntil=0,remaining=120
 const respawnDelay=.65
+let budget=1,elapsedWindow=0,slow=0,framesSeen=0
 let quality=.8,width,height,ratio,running=false,done=false,keys={},yaw=0,pitch=0,age=0,kick=0,hit=0,flash=0,wind=0,jump=0,boost=0,fire=0,side=0,walk=0,streak=0
 const worlds=[]
 let active=-1,practice=0,positions=[]
@@ -43,6 +44,7 @@ loadMap(0)
 gl.autoClear=false
 gl.info.autoReset=false
 const bow=crossbow(),actors=[-1,0].map(i=>({i,p:V(),v:V(),forward:V(),model:i<0?null:knight(i)})),me=actors[0],bots=actors.slice(1)
+indexTargets(bots[0].model.targets)
 const tossDuration=.78
 let styleId=0,manual=0,lowFX=false,perfect=false,revenge=false,heads=0,chain=0
 let lastDust=-10,zoomAt=-10,nearAt=-10,nearSide=0,lastKill=-10,flourish=0,airUntil=0,airShot=0,shotSeq=0,predicted=0
@@ -72,15 +74,31 @@ function snapshot(d,length,victim){
 }
 let marks=[],head=false
 // Cache the leaderboard until a statistic, rival or resolution changes.
+const spokes=Array.from({length:46},(_,i)=>[cos(i*2.39996),sin(i*2.39996)])
 const boardLayer=document.createElement('canvas'),bc=boardLayer.getContext('2d')
-let boardKey=''
+let boardKey=-1,boardName=''
+const timerLayer=document.createElement('canvas'),tc=timerLayer.getContext('2d')
+let timerKey=-1
+function scoreClock(y){
+ const secs=Math.ceil(remaining),key=(secs*21+me.kills)*21+bots[0].kills
+ if(key!==timerKey){
+ timerKey=key
+ tc.clearRect(0,0,180,60)
+ tc.font='30px BoltDigits,Georgia';tc.textAlign='center'
+ tc.fillStyle='#ffdd97';tc.fillText(me.kills,35,45)
+ tc.fillStyle='#ff8491';tc.fillText(bots[0].kills,145,45)
+ tc.fillStyle='#fff0c9';tc.font='24px BoltDigits,Georgia'
+ tc.fillText(Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'),90,43)
+ }
+ c.drawImage(timerLayer,-90,-y,180,60)
+}
 const names=['You','Maw','Vex','Belial','Scorn','Ash']
 function board(){
- const foe=bots[0],key=me.kills+':'+me.deaths+':'+me.shots+':'+foe.shots+':'+names[1]+':'+ratio
- if(boardKey!==key){
+ const foe=bots[0],key=((me.kills*32+me.deaths)*1024+me.shots)*1024+foe.shots
+ if(boardKey!==key||boardName!==names[1]){
+ boardName=names[1]
  boardKey=key
- boardLayer.width=Math.ceil(207*ratio);boardLayer.height=Math.ceil(67*ratio)
- bc.scale(ratio,ratio);bc.textAlign='center'
+ bc.clearRect(0,0,208,68);bc.textAlign='center'
  bc.fillStyle='#0d0816ac';bc.fillRect(0,0,207,67)
  bc.fillStyle='#ffcf90';bc.font='15px BoltDigits,Georgia'
  for(let [s,x] of [['K',111],['D',140],['ACC',179]])bc.fillText(s,x,17)
@@ -98,7 +116,13 @@ function board(){
 let events=[],frames=[]
 function log(...v){if(!inspecting)return;events.push([+age.toFixed(3),...v]);if(events.length>300)events.shift()}
 function resize(){
+ budget=1;elapsedWindow=slow=framesSeen=0
  width=innerWidth;height=innerHeight;ratio=Math.min(devicePixelRatio,1.6,Math.sqrt(2600000/(width*height)))
+ boardKey=timerKey=-1
+ boardLayer.width=Math.ceil(207*ratio);boardLayer.height=Math.ceil(67*ratio)
+ timerLayer.width=Math.ceil(180*ratio);timerLayer.height=Math.ceil(60*ratio)
+ bc.scale(boardLayer.width/207,boardLayer.height/67)
+ tc.scale(timerLayer.width/180,timerLayer.height/60)
  hud.width=width*ratio;hud.height=height*ratio;hud.style.width=width+'px';hud.style.height=height+'px'
  c.setTransform(ratio,0,0,ratio,0,0);gl.setPixelRatio(Math.min(ratio,Math.sqrt(2073600/(width*height)))*quality);gl.setSize(width,height)
  for(let a of [cam,eye]){a.aspect=width/height;a.updateProjectionMatrix()}
@@ -125,6 +149,7 @@ function spawn(a,first=false){
  log('spawn',a.i)
 }
 function reset(){
+ elapsedWindow=slow=framesSeen=0
  remnant(V(),-5);disturb(V(),V(),-5)
  brain=controller(1,online?0:style,{difficulty,warmup:online,arena:arenas[active],wall,cast:castStone,near,motion,fire:shoot,log})
  names[1]=brain.persona
@@ -424,7 +449,7 @@ function render(){
  light.scale.setScalar(mark.visible?3.2:1.69+Math.min(10,a.chain||0)*.13)
  shade.position.set(a.p.x,floor(a.p,0)+.022,a.p.z)
  }
- lightFrame(age);update(age)
+ lightFrame(age);update(age,lowFX)
  bow.update(me.cd,kick,Math.sin(walk*1.6)*.006-.03*Math.sin(land*14.28),side,clamp(me.v.length()/30,0,1),1-flourish/tossDuration,styleId,streak,age,perfect,lowFX)
  gl.info.reset();gl.clear();gl.render(scene,cam)
  if(zoom<.999&&(!me.dead||me.dead>respawnDelay-.25)){
@@ -433,9 +458,9 @@ function render(){
  draw()
 }
 function announceMedal(name,index){reward([name],false,index);log('medal',name)}
-function draw(){
+function draw(preview=false){
  c.clearRect(0,0,width,height)
- if(!running){if(done){c.fillStyle="#0a040d85";c.fillRect(0,0,width,height)}return}
+ if(!running&&!preview){if(done){c.fillStyle="#0a040d85";c.fillRect(0,0,width,height)}return}
  let x=width/2,y=height/2
  c.save();c.translate(x,y)
  if(flash>0){c.fillStyle='rgba(180,15,32,'+flash*.62+')';c.fillRect(-x,-y,width,height)}
@@ -456,9 +481,7 @@ function draw(){
  c.strokeStyle=m.head?'#ffdc65':'#ff6a65';c.lineWidth=2
  c.strokeRect(-5,-5,10,10);if(m.head)c.strokeRect(-8,-8,16,16);c.restore()
  }
- c.font='30px BoltDigits,Georgia';c.fillStyle='#ffdd97';c.fillText(me.kills,-55,-y+45)
- c.fillStyle='#fff0c9';c.font='24px BoltDigits,Georgia';let secs=Math.ceil(remaining)
- c.fillText(Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'),0,-y+43)
+ scoreClock(y)
  paintMedals(c,age,width,height,announceMedal)
  c.save();c.font='18px BoltDigits,Georgia'
  if(me.dead&&!victory){
@@ -471,9 +494,8 @@ function draw(){
  else if(me.safe>age){c.fillStyle='#99ffff';c.fillText('◇  '+(me.safe-age).toFixed(1),0,62)}
  if(bots[0].dead&&(!banner||age>=bannerUntil)){c.fillStyle='#ffa18d';c.fillText(names[1]+'   '+(bots[0].dead>.001?bots[0].dead.toFixed(1):'†'),0,-y+75)}
  c.restore()
- c.fillStyle='#ff8491';c.font='30px BoltDigits,Georgia';c.fillText(bots[0].kills,55,-y+45)
  for(let a of bots)if(!a.dead){
- let q=cam.worldToLocal(at(a))
+ let q=marker.copy(a.p);q.y+=.985;q.applyMatrix4(cam.matrixWorldInverse)
  if(q.z<0&&Math.abs(q.x)<-q.z*.76*cam.aspect&&Math.abs(q.y)<-q.z*.76)continue
  let threat=a.lock>0&&a.target===me
  c.save();c.rotate(Math.atan2(q.x,-q.z));c.translate(0,-Math.min(x,y)*.72)
@@ -496,8 +518,8 @@ function draw(){
  c.save();c.scale(x,y);c.strokeStyle='rgba(255,211,149,'+rush*.6+')';c.lineWidth=.002
  c.beginPath()
  for(let i=0;i<46;i++){
- let a=i*2.39996,r=.69+(i%7)*.036+(1-rush)*.15+.12*((age*3+i*.37)%1)
- c.moveTo(r*cos(a),r*sin(a));c.lineTo((r+.22)*cos(a),(r+.22)*sin(a))
+ const [dx,dy]=spokes[i],r=.69+(i%7)*.036+(1-rush)*.15+.12*((age*3+i*.37)%1)
+ c.moveTo(r*dx,r*dy);c.lineTo((r+.22)*dx,(r+.22)*dy)
  }
  c.stroke();c.restore()
  }
@@ -714,10 +736,45 @@ function pause(){
 play.onclick=async()=>{
  if(setupPending){paintSetup();$('setup').hidden=false;return}
  try{$('note').textContent='';start();await hud.requestPointerLock()}catch(e){stop();$('note').textContent='Wait a moment, then click again.'}}
-document.addEventListener('pointerlockchange',()=>{
+// A submitted draw can still be compiling or uploading on the GPU. Poll a
+// fence between frames while the menu is up, never block the main thread.
+let lockGeneration=0
+async function prepareArena(){
+ const world=worlds[active]
+ if(world.primed)return
+ // Start the existing fade while the GPU catches up. Seed the mixer and
+ // HUD before taking inputs so neither pays its first-use cost on a shot.
+ const intro=!menu.classList.contains('away')
+ menu.classList.add('away');$('results').classList.remove('show')
+ const transition=intro&&menu.getAnimations().find(a=>a.transitionProperty==='opacity')
+ listen(age,me,bots[0])
+ render();draw(true)
+ const gpu=gl.getContext(),fence=gpu.fenceSync(gpu.SYNC_GPU_COMMANDS_COMPLETE,0)
+ gpu.flush()
+ const deadline=performance.now()+500
+ try{
+ do{
+ await new Promise(requestAnimationFrame)
+ }while(fence&&performance.now()<deadline&&gpu.clientWaitSync(fence,0,0)===gpu.TIMEOUT_EXPIRED)
+ }finally{if(fence)gpu.deleteSync(fence)}
+ // Present actual frames as well as waiting for submitted GL commands.
+ // A fence alone says nothing about first-use compositor work.
+ let previous=performance.now(),stable=0
+ while((stable<3||transition?.playState==='running')&&performance.now()<deadline&&document.pointerLockElement===hud){
+ render();draw(true)
+ const now=await new Promise(requestAnimationFrame)
+ stable=now>previous&&now-previous<22?stable+1:0
+ previous=now
+ }
+ world.primed=true
+}
+document.addEventListener('pointerlockchange',async()=>{
+ const generation=++lockGeneration
  if(document.pointerLockElement===hud){
  const again=done&&validMap(chosen)
  if(done){duel=false;names[1]='Maw';if(again){loadMap(chosen);if(!online)mapPicker.value=practice=chosen}reset()}
+ await prepareArena()
+ if(generation!==lockGeneration||document.pointerLockElement!==hud)return
  if(online&&!duel){
  if(again&&net.ballot)net.send({op:'ready'})
  else net.connect(again?active:undefined)
@@ -784,11 +841,25 @@ addEventListener('mousedown',e=>{
  else fire=.11
  }if(e.button===2)boost=.13}})
 const inspecting=location.hash==='#inspect'
+// Lower the 3D pixel budget only under sustained pressure. Keep the HUD
+// native and avoid resizing the back buffer back and forth during a duel.
 let last=performance.now()
+function pace(dt){
+ if(dt<=0||dt>=.095||age<1.2||victory||me.dead)return
+ elapsedWindow+=dt;framesSeen++
+ if(dt>.018)slow++
+ if(elapsedWindow<2.4)return
+ if(slow>framesSeen*.28&&quality*budget>.55){
+ budget=Math.max(.55/quality,budget*.88)
+ gl.setPixelRatio(Math.min(ratio,Math.sqrt(2073600/(width*height)))*quality*budget)
+ }
+ elapsedWindow=slow=framesSeen=0
+}
 function loop(now){
  let dt=clamp((now-last)/1000,0,.1);last=now
  if(running){
  const frameTime=dt
+ pace(dt)
  if(inspecting){frames.push(Math.round(dt*1000));if(frames.length>600)frames.shift()}
  while(dt>1e-8&&running){let s=Math.min(dt,1/120);tick(s);dt-=s}
  if(duel&&net.live)net.sync(me,bots[0],yaw,now)
@@ -804,6 +875,9 @@ primeIcons();reset();resize()
  lodge(V(0,2,16),V(0,-1,0))
  const warm={point:V(0,.05,16),normal:V(0,1,0),kind:'stone'}
  impact(warm,false);burst(V(0,1,16),warm.normal,false,false,false)
+ wave(warm.point,2,0xffad70,true)
+ splatter(V(0,1,16),V(0,-1,0))
+ animate(.04)
  particles(.001,bots[0]);kick=1;render();kick=0;animate(10);clean();resetFX();render()
  addEventListener('resize',resize);requestAnimationFrame(loop)
 if(location.hash==='#inspect')window.inspectGame={

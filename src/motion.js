@@ -1,5 +1,5 @@
 import {steer} from './steer'
-import {Raycaster,Matrix4,Ray} from 'three'
+import {Box3,Matrix4,Ray} from 'three'
 import {support,castStone} from './surface'
 import {V,blocks,clamp,arenaId} from './world'
 // Intersect the rounded footprint at a given offset along one axis.
@@ -55,20 +55,52 @@ export function wall(p,d){
  }
  return t
 }
-const rc=new Raycaster(),hits=[],inv=new Matrix4(),ray=new Ray()
+const inv=new Matrix4(),ray=new Ray()
 const va=V(),vb=V(),vc=V(),q=V(),r0=V(),offset=V(),origin=V()
 export const boltRadius=.048
-// First test the rendered faces. For a grazing cylinder, the closest
-// projected point of any missed triangle is on one of its three edges.
-// All character meshes have uniform world scale after batching the legs.
+// Contiguous triangles belong to the same small pieces of armour. Bake
+// conservative bounds once, retaining the original face and edge order.
+const groups=new WeakMap(),direct=V(),probe=V(),candidate=V(),bounds=new Box3()
+export function indexTargets(targets){
+ for(const m of targets){
+ const geo=m.geometry,pos=geo.attributes.position
+ geo.computeBoundingBox()
+ const chunks=[]
+ for(let i=0;i<pos.count;i+=72){
+ const end=Math.min(i+72,pos.count),box=new Box3()
+ for(let j=i;j<end;j++)box.expandByPoint(va.fromBufferAttribute(pos,j))
+ chunks.push({box,start:i,end})
+ }
+ groups.set(m,{chunks,local:new Ray(),scale:0,near:false})
+ }
+}
 function meshContact(p,d,a,limit,radius){
  const {targets,g}=a.model
- rc.set(p,d)
- if(rc.ray.distanceSqToPoint(q.set(a.p.x,a.p.y+1.01,a.p.z))>1.55)return null
+ ray.set(p,d)
+ if(ray.distanceSqToPoint(q.set(a.p.x,a.p.y+1.01,a.p.z))>1.55)return null
  g.updateMatrixWorld(true)
- hits.length=0;rc.intersectObjects(targets,false,hits)
- while(hits.length&&!hits[0].object.visible)hits.shift()
- if(hits.length&&hits[0].distance<limit)return hits[0].point
+ let nearest=limit*limit,found=false
+ for(const m of targets){
+ if(!m.visible)continue
+ const geo=m.geometry,state=groups.get(m),pos=geo.attributes.position
+ inv.copy(m.matrixWorld).invert()
+ const local=state.local.set(p,d).applyMatrix4(inv)
+ const scale=state.scale=offset.setFromMatrixColumn(m.matrixWorld,0).length()
+ state.near=local.intersectsBox(bounds.copy(geo.boundingBox).expandByScalar(radius/scale))
+ if(!state.near)continue
+ for(const {box,start,end} of state.chunks){
+ if(!local.intersectsBox(box))continue
+ for(let i=start;i<end;i+=3){
+ va.fromBufferAttribute(pos,i);vb.fromBufferAttribute(pos,i+1);vc.fromBufferAttribute(pos,i+2)
+ const side=m.material.side
+ if(side===1?!local.intersectTriangle(vc,vb,va,true,probe):!local.intersectTriangle(va,vb,vc,side===0,probe))continue
+ probe.applyMatrix4(m.matrixWorld)
+ const dist=probe.distanceToSquared(p)
+ if(dist<nearest){nearest=dist;direct.copy(probe);found=true}
+ }
+ }
+ }
+ if(found)return direct.clone()
  if(!radius)return null
  let best=radius*radius,contact=null
  function edge(u,v,m,scale){
@@ -78,23 +110,24 @@ function meshContact(p,d,a,limit,radius){
  let t=offset.subVectors(q,p).dot(d)
  if(t<=0)return
  origin.copy(q).addScaledVector(d,-t)
- if(castStone(origin,d,t))return
- best=along;contact=q.clone()
+ if(castStone(origin,d,t,true))return
+ best=along;contact=candidate.copy(q)
  }
  for(let m of targets){
  if(!m.visible)continue
- let geo=m.geometry
- if(!geo.boundingSphere)geo.computeBoundingSphere()
- inv.copy(m.matrixWorld).invert();ray.copy(rc.ray).applyMatrix4(inv)
- let scale=offset.setFromMatrixColumn(m.matrixWorld,0).length()
- if(ray.distanceSqToPoint(geo.boundingSphere.center)>(geo.boundingSphere.radius+radius/scale)**2)continue
- let pos=geo.attributes.position
- for(let i=0;i<pos.count;i+=3){
+ const {near,local,scale,chunks}=groups.get(m)
+ if(!near)continue
+ ray.copy(local)
+ const pos=m.geometry.attributes.position
+ for(const {box,start,end} of chunks){
+ if(!ray.intersectsBox(bounds.copy(box).expandByScalar(radius/scale)))continue
+ for(let i=start;i<end;i+=3){
  va.fromBufferAttribute(pos,i);vb.fromBufferAttribute(pos,i+1);vc.fromBufferAttribute(pos,i+2)
  edge(va,vb,m,scale);edge(vb,vc,m,scale);edge(vc,va,m,scale)
  }
  }
- return contact
+ }
+ return contact?.clone()
 }
 export function intersect(p,d,a,limit=Infinity,radius=boltRadius){
  if(a.model){

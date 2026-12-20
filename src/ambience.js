@@ -8,7 +8,15 @@ export function remnant(p,time){ash.value.copy(p);death.value=time}
 const additive={transparent:true,depthWrite:false,blending:T.AdditiveBlending}
 export function launch(p,time){origin.value.copy(p);burst.value=time}
 export function ignite(time){pulse.value=time}
-export function update(time){t.value=time}
+const layers=[]
+export function update(time,low=false){
+ t.value=time
+ const layer=layers[arenaId.value]
+ if(!layer)return
+ // Reserve the expensive close-up mist and thin shafts for stable frames.
+ layer.fog.visible=!low
+ layer.rays.visible=!low
+}
 export function atmosphere(flames){
  const points=[],data=[],smoke=[]
  function add(x,y,z,kind,size){points.push(x,y,z);data.push(kind,size,Math.random(),Math.random())}
@@ -151,8 +159,7 @@ export function atmosphere(flames){
  disc.rotation.x=-pi/2;disc.visible=!arenaId.value
  if(!arenaId.value)for(let j of [-1,1])for(let i=1;i<12;i+=4)
  smoke.push([2.5*sin(i*TAU/12),19.6,j*18+2.5*cos(i*TAU/12),.42])
- haze(smoke)
- shafts()
+ layers[arenaId.value]={fog:haze(smoke),rays:shafts()}
 }
 
 // Tileable density field shared by all plumes. No per-frame canvas work.
@@ -227,6 +234,7 @@ function haze(smoke){
  gl_FragColor=vec4(tint.rgb,tint.a*mask*mask*smoothstep(.15,.79,n));
  }`}))
  m.frustumCulled=false
+ return m
 }
 
 // View-facing slices along the window beams keep the volume visible from the galleries.
@@ -276,4 +284,5 @@ function shafts(){
  gl_FragColor=vec4(tint.rgb,tint.a*r*r*r*fall);
  }`}))
  m.frustumCulled=false
+ return m
 }

@@ -49,7 +49,7 @@ Vote on the results screen. The most votes win. A split picks randomly between t
 
 **Find match** starts a warm-up against adaptive Maw. When a human joins, the score resets and a fresh two-minute duel begins. The public queue pairs whoever is waiting. There are no private rooms.
 
-**Play bots** lets you pick an arena and a rival. All seven opponents share one adaptive difficulty with warm-up. After each bot elimination the game adjusts reaction time, tracking, aim error and movement, aiming for you to take about 55% of kills. The estimate carries across rematches and resets on reload. Human duels never affect it.
+**Play bots** lets you pick an arena and a rival. All seven opponents share one adaptive difficulty with warm-up. After each bot elimination the game adjusts reaction time, tracking, aim error and movement, targeting roughly four bot kills per five player kills. The estimate carries across rematches and resets on reload. Human duels never affect it.
 
 Hover or focus the medals after a match to see their requirements. Headshot, Crotchshot, Longshot (32 units), Flickshot and Killstreak (every three kills in one life) can stack on a single shot, except for the two mutually exclusive hit zones.
 
@@ -134,3 +134,17 @@ The bot samples visibility at 30 Hz and chooses tactics about 14 times per secon
 <p align="center"><strong>Soundtrack</strong><br>Oppidan — You and I &nbsp; · &nbsp; Oppidan — Gravity &nbsp; · &nbsp; Disclosure — Confess to Me<br>Oppidan — Delfino Square &nbsp; · &nbsp; GLM-RST — Still Love You (Slowed) &nbsp; · &nbsp; LNRT — Right Now<br>Gramatik — So Much for Love &nbsp; · &nbsp; GRiZMATiK — As We Proceed<br>Gramatik — A Bright Day (Phat Cut) &nbsp; · &nbsp; Gramatik — Voyager Twins</p>
 
 <p align="center"><sub>See <a href="CREDITS.md">recording credits and usage restrictions</a> before redistributing the game or its audio.</sub></p>
+
+### Checking frame pacing
+
+Resolution sets the maximum 3D render scale. Under sustained frame pressure BOLT reduces background effects and can step down the scale independently of the HUD. It keeps that scale until a resize or resolution change.
+
+For an optional offline benchmark, install Chrome and run the following from the project root. Set CHROME_PATH if Chrome is installed in a custom location.
+
+```sh
+npm run standalone
+npm install --no-save --package-lock=false playwright-core
+node tests/standalone.cjs
+```
+
+This reports browser frame intervals in milliseconds during 11 seconds of scripted movement and firing per arena at a 1920×1080 viewport. It excludes loading and map transitions. Refresh rate, GPU and background work affect the results.

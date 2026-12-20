@@ -25,7 +25,7 @@ Longbow layer (CC0, Freesound high-quality MP3 previews)
 
 ## Arena recordings
 
-Edited to mono MP3, gain adjusted and mixed at variable playback speeds. The wind layer is filtered rain. Weather adaptations retain CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/ . CC BY 3.0 terms are at https://creativecommons.org/licenses/by/3.0/ .
+Edited to mono MP3, gain adjusted and mixed at variable playback speeds. The rumble bed is filtered rain with bass emphasis, compression and level normalization. The old rain, draft, furnace, stream and drip assets are retained only as source material. Weather adaptations retain CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/ . CC BY 3.0 terms are at https://creativecommons.org/licenses/by/3.0/ .
 
 - Rain and draft — inchadney, https://freesound.org/people/inchadney/sounds/58835/ via VoxeLibre mcl_weather, CC BY-SA 3.0.
 - Thunder — hantorio, https://freesound.org/people/hantorio/sounds/121945/ via VoxeLibre lightning, CC BY-SA.

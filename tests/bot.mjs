@@ -99,5 +99,5 @@ for(let i=0;i<40;i++)d.record(false)
 assert.equal(d.rating,0)
 for(let i=0;i<10;i++)d.record(true)
 const target=d.rating
-for(let i=0;i<20;i++)d.record(i%2===0||i===19)
-assert.ok(Math.abs(d.rating-target)<.01)
+for(let i=0;i<9;i++)d.record(i%2===0)
+assert.ok(Math.abs(d.rating-target)<.001)
