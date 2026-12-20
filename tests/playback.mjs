@@ -36,7 +36,7 @@ function run(file,modern,delay){
  if(file==='src/network.js'){
  assert.equal(backs,0);assert.equal(stalls,0)
  assert.ok(pct(errors,.95)<[.2,1,12][Number(delay)])
- assert.ok(pct(lags,.5)<[100,145,160][Number(delay)])
+ assert.ok(pct(lags,.5)<[86,130,155][Number(delay)])
  }
  console.log(file,['stable','bursts','severe'][Number(delay)],{backs,stalls,p95SpeedError:pct(errors,.95),peakSpeedError:pct(errors,.99999),medianDelay:pct(lags,.5)})
 }
@@ -69,6 +69,14 @@ function transitions(){
  assert.ok(Math.abs(r.p.x)<=5.001)
  }
  assert.ok(sent.length>=119&&sent.length<=121)
+ // A boost between regular slots should leave on this frame.
+ const prior=sent.length
+ time=sent.at(-1)+10
+ me.v={x:0,y:30,z:0,toArray(a,i){a.set([0,30,0],i)}}
+ net.sync(me,r,0)
+ assert.equal(sent.length,prior+1)
+ net.sync(me,r,0)
+ assert.equal(sent.length,prior+1)
  const count=sent.length
  wire.bufferedAmount=1000;time+=300;net.sync(me,r,0);assert.equal(sent.length,count)
  wire.bufferedAmount=0;time+=17;net.sync(me,r,0);assert.equal(sent.length,count+1)

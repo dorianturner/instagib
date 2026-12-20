@@ -9,17 +9,17 @@ assert.equal(winner([null,null],()=>.5),1)
 assert.equal(winner([null,2]),2)
 // Compress only the relay's round and vote clocks in this test process.
 const delay=globalThis.setTimeout
-globalThis.setTimeout=(f,ms,...args)=>delay(f,[121300,16000].includes(ms)?250:ms,...args)
+globalThis.setTimeout=(f,ms,...args)=>delay(f,ms===3000?120:[121300,16000].includes(ms)?350:ms,...args)
 server.listen(0,'127.0.0.1')
 await once(server,'listening')
 const host='127.0.0.1:'+server.address().port
 const peers=[0,1].map(()=>new WebSocket('ws://'+host+'/api/duel',{origin:'http://'+host}))
 const send=(i,op,map)=>peers[i].send(JSON.stringify({op,map,version:3}))
-const both=op=>Promise.all(peers.map(s=>new Promise((resolve,reject)=>{
+const both=(op,complete=false)=>Promise.all(peers.map(s=>new Promise((resolve,reject)=>{
  const timer=delay(()=>reject(Error('Missing '+op)),2500)
  function read(data){
  const m=JSON.parse(data)
- if(m.op!==op)return
+ if(m.op!==op||complete&&!m.votes.every(Number.isInteger))return
  s.off('message',read);clearTimeout(timer);resolve(m)
  }
  s.on('message',read)
@@ -33,10 +33,19 @@ try{
  assert.equal(x.map,y.map)
  assert.equal(x.start,y.start)
  await both('end')
- const result=both('winner')
+ const started=performance.now(),result=both('winner')
+ const early=votes.every(Number.isInteger)&&both('ballot',true)
  send(0,'vote',999)
  votes.forEach((v,i)=>{if(v!==null)send(i,'vote',v)})
+ if(votes.every(Number.isInteger)){
+ // Both peers must see the shortened server deadline before resolution.
+ const second=await early
+ assert.equal(second[0].until,second[1].until)
+ assert.ok(Math.abs(second[0].until-performance.now()-3000)<200)
+ }
  const [a,b]=await result
+ const elapsed=performance.now()-started
+ assert.ok(votes.every(Number.isInteger)?elapsed>=100&&elapsed<330:elapsed>=320)
  assert.deepEqual(a,b)
  assert.deepEqual(a.votes,votes)
  if(votes.some(Number.isInteger))assert.ok(votes.includes(a.map))

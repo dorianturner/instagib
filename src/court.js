@@ -148,8 +148,10 @@ function finish(map){
  vec3 L=normalize(vec3(-.48,.83,.35));
  float gloss=pow(max(0.,dot(reflect(-L,N),E)),28.);
  vec2 pane=(wp.xz-vec2(3.,sign(wp.z)*17.)+wp.y*vec2(.37,.56))/vec2(17.,25.);
+ vec2 dPaneX=dFdx(pane),dPaneY=dFdy(pane);
  float mask=1.-smoothstep(.38,.5,length(pane));
- vec3 pattern=texture2D(glassLight,pane+.5).rgb*mask;
+ vec3 pattern=vec3(0.);
+ if(mask>0.&&wp.y<21.)pattern=textureGrad(glassLight,pane+.5,dPaneX,dPaneY).rgb*mask;
  float flicker=.95+.065*sin(clock*8.+p.z)+.045*sin(clock*13.+p.x);
  bloom*=flicker;
  outgoingLight*=vec3(.44,.62,.99)*(.55+.45*smoothstep(0.,1.,p.y)+ray*.87)+vec3(.25,.66,1.)*window+vec3(1.,.32,.053)*bloom;
@@ -307,7 +309,7 @@ function wheel(x,y,z,r){
  glow(scene,orange,x,y,z+.5,7)
 }
 export const flames=[]
- export let ash
+
 function torch(x,y,z){
  tube(arch,black,x,y-.4,z,.105,.86);tube(arch,brass,x,y,z,.26,.2)
  flames.push({position:V(x,y+.29,z)})
@@ -496,11 +498,9 @@ export function court(){
  glow(scene,0xff9536,0,19.5,z,8).material.opacity=.42
  }
  }
- let dust=new T.BufferGeometry(),coords=[]
- for(let i=0;i<820;i++)coords.push((rnd()-.5)*70,rnd()*25,(rnd()-.5)*60)
- dust.setAttribute('position',new T.Float32BufferAttribute(coords,3))
- ash=new T.Points(dust,new T.PointsMaterial({color:0xffcd85,size:1.35,sizeAttenuation:false,opacity:.6,transparent:true,depthWrite:false}));ash.visible=false
  batch(arch,true);arch.name="masonry"
+ arch.updateMatrixWorld(true)
+ arch.traverse(o=>{o.matrixAutoUpdate=o.matrixWorldAutoUpdate=false})
 }
 
 // Static geometry is merged once per arena. The material clock and muzzle

@@ -28,12 +28,24 @@ export function support(p,base,step){
  let y=p.y+step+.002
  // A chandelier has a connected load-bearing frame across both rings.
  if(!arenaId.value)for(let z of [-18,18])if(y>=19.08&&p.x*p.x+(p.z-z)**2<=7.1)base=Math.max(base,19.08)
- for(let j=0;j<9;j++){
- let x=p.x+((j%3)-1)*.185,z=p.z+(Math.floor(j/3)-1)*.185
- rc.ray.set(temp.set(x,y,z),down)
- for(let t of grid.get(key(x,z))||[]){
- if(t.max<p.y-.68||t.max<=base||t.min>y)continue
- if(rc.ray.intersectTriangle(t.a,t.b,t.c,false,hit)&&hit.y>base)base=hit.y
+ // Visit each face once for the entire footprint. Most faces can be
+ // rejected by height before any of the nine landing probes are needed.
+ stamp++
+ const x0=p.x-.185,z0=p.z-.185,x1=p.x+.185,z1=p.z+.185
+ const minY=p.y-.68
+ for(let ix=Math.floor(x0);ix<=x1;ix++)for(let iz=Math.floor(z0);iz<=z1;iz++){
+ const cell=grid.get(ix*128+iz)
+ if(!cell)continue
+ for(const t of cell){
+ if(t.max<minY||t.max<=base||t.min>y||t.visit===stamp)continue
+ t.visit=stamp
+ const {a,b,c}=t
+ if(Math.max(a.x,b.x,c.x)<x0||Math.min(a.x,b.x,c.x)>x1||
+ Math.max(a.z,b.z,c.z)<z0||Math.min(a.z,b.z,c.z)>z1)continue
+ for(let j=0;j<9&&base<t.max;j++){
+ rc.ray.set(temp.set(p.x+((j%3)-1)*.185,y,p.z+(Math.floor(j/3)-1)*.185),down)
+ if(rc.ray.intersectTriangle(a,b,c,false,hit)&&hit.y>base)base=hit.y
+ }
  }
  }
  return base

@@ -35,10 +35,9 @@ export function settleBolts(dt){
 export function clean(){ringing.length=0;cursor=0;used=0;stains.setDrawRange(0,0);for(let m of [marks,shafts,tails])m.count=0}
 function set(m,p,axis,d){
  temp.position.copy(p);temp.quaternion.setFromUnitVectors(axis,d);temp.updateMatrix()
- m.setMatrixAt(cursor%512,temp.matrix);m.count=Math.min(512,cursor+1);m.instanceMatrix.needsUpdate=true
+ m.setMatrixAt(cursor%512,temp.matrix);m.instanceMatrix.addUpdateRange((cursor%512)*16,16);m.count=Math.min(512,cursor+1);m.instanceMatrix.needsUpdate=true
 }
-export function lodge(p,d){
- let h=castStone(p,d,110)
+export function lodge(p,d,h=castStone(p,d,110)){
  if(!h)return
  let n=h.normal
  set(marks,h.point.clone().addScaledVector(n,.005),V(0,0,1),n)

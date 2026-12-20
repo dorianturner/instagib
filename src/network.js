@@ -11,13 +11,14 @@ export function network(onEvent){
  function resetBuffer(){
  consistent=0;coast=18
  lastGap=lastStamp=cx=cy=cz=0
- count=0;play=null;frame=0;baseline=Infinity;goal=margin=33
+ count=0;play=null;frame=0;baseline=Infinity;goal=margin=20
  period=1000/60;arrival=peak=0
- net.jitter=33;net.gaps=net.coast=net.received=0
+ net.jitter=20;net.gaps=net.coast=net.received=0
  }
  function push(data,time){
  const v=new Float32Array(data),stamp=v[0],prev=count?ring[(count-1)%ring.length][0]:-Infinity
  if(!Number.isFinite(stamp)||stamp<=prev)return
+ // After a suspended tab or a very long outage, stale samples have no value.
  if(count&&stamp-prev>1200)resetBuffer()
  const transit=time-stamp
  if(count){
@@ -37,7 +38,9 @@ export function network(onEvent){
  const wait=time-arrival
  baseline=Math.min(baseline+interval*.003,transit)
  peak=Math.max(peak*Math.exp(-interval/1550),clamp(Math.max(transit-baseline,wait-period),0,100))
- goal=clamp(period*1.26+4+peak*.78,23,103)
+ // Buffer about one pose on clean links. Large TCP stalls get
+ // additional headroom beyond the normal jitter allowance.
+ goal=clamp(period*.91+2+peak*.69+Math.max(0,peak-65)*.84,14,116)
  if(wait>55)net.gaps++
  }else baseline=transit
  arrival=time;net.received++
@@ -101,9 +104,10 @@ export function network(onEvent){
  if(first){clearTimeout(timer);send({op:'join',version:3,map:preferred})}
  return
  }
+ if(Number.isFinite(m.until))m.until-=offset
  if(m.op==='queue'){net.status='Searching';return}
  if(m.op==='match'){
- net.ballot=false;net.live=true;net.status='Duel';net.id=m.id;net.start=m.start;epoch=m.start-offset;next=0;resetBuffer()
+ net.seeking=false;net.ballot=false;net.live=true;net.status='Duel';net.id=m.id;net.start=m.start;epoch=m.start-offset;next=0;resetBuffer()
  }
  if(m.op==='spawn'&&m.id!==net.id)resetBuffer()
  if(m.op==='end'){net.live=false;net.ballot=true;net.status='Waiting for rival';onEvent(m);return}
@@ -115,19 +119,22 @@ export function network(onEvent){
  function sync(me,rival,yaw,time=now()){
  const elapsed=time-epoch
  if(!net.live||elapsed<0)return
- if(!me.dead&&time>=next-1&&ws?.readyState===1&&ws.bufferedAmount<72){
+ // Flush a discontinuity early, without adding a second packet in the same frame.
+ const impulse=!me.dead&&(me.v.y-packet[5]>9||me.ground&&!packet[8]||
+ (me.v.x-packet[4])**2+(me.v.z-packet[6])**2>144)
+ if(!me.dead&&(time>=next-1||impulse&&time>=next-9)&&ws?.readyState===1&&ws.bufferedAmount<72){
  packet[0]=elapsed
  me.p.toArray(packet,1);me.v.toArray(packet,4)
  packet[7]=yaw%(Math.PI*2);packet[8]=me.ground?1:0
  ws.send(packet.buffer)
  // Keep phase across refresh rates but never send catch-up bursts.
- next=(next&&time-next<1000/60?next:time)+1000/60
+ next=(next&&time>=next-1&&time-next<1000/60?next:time)+1000/60
  }
  if(!count||rival.dead)return
- const step=time-frame
+ const step=Math.max(0,time-frame)
  frame=time
  const newest=ring[(count-1)%ring.length]
- margin+=(goal-margin)*(1-Math.exp(-step/(goal>margin?145:1050)))
+ margin+=(goal-margin)*(1-Math.exp(-step/(goal>margin?125:1000)))
  net.jitter=Math.round(margin)
  const target=time-baseline-margin
  // Never rewind, including when the route gets slower or the tab resumes.

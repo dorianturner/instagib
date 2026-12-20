@@ -1,4 +1,4 @@
-import {Raycaster,Matrix4,Ray,Vector3} from 'three'
+import {Raycaster,Matrix4,Ray} from 'three'
 import {support,castStone} from './surface'
 import {V,blocks,clamp,arenaId} from './world'
 // Intersect the rounded footprint at a given offset along one axis.
@@ -13,9 +13,29 @@ function overlaps(b,p,r){
  let dx=inset(b,'z',p.z)
  return p.x+r>b.x0+dx&&p.x-r<b.x1-dx&&p.z+r>b.z0&&p.z-r<b.z1
 }
-export function floor(p,r=.25){
+// 4-unit tiles padded beyond one physics step plus the player's radius.
+// Preserve insertion order for overlapping stair and wall contacts.
+const tiles=[]
+export function indexBlocks(){
+ if(tiles[arenaId.value])return
+ const grid=tiles[arenaId.value]=new Map()
+ for(const b of blocks){
+ for(let x=Math.floor((b.x0-1)/4);x<=Math.floor((b.x1+1)/4);x++)
+ for(let z=Math.floor((b.z0-1)/4);z<=Math.floor((b.z1+1)/4);z++){
+ const key=x*64+z
+ if(!grid.has(key))grid.set(key,[])
+ grid.get(key).push(b)
+ }
+ }
+}
+const empty=[]
+function nearby(p){
+ const grid=tiles[arenaId.value]
+ return grid?grid.get(Math.floor(p.x/4)*64+Math.floor(p.z/4))||empty:blocks
+}
+export function floor(p,r=.25,local=nearby(p)){
  let h=0
- for(let b of blocks)if(overlaps(b,p,r)&&p.y+.01>=b.y1)h=Math.max(h,b.y1)
+ for(let b of local)if(overlaps(b,p,r)&&p.y+.01>=b.y1)h=Math.max(h,b.y1)
  return h
 }
 export function wall(p,d){
@@ -65,7 +85,7 @@ function meshContact(p,d,a,limit,radius){
  let geo=m.geometry
  if(!geo.boundingSphere)geo.computeBoundingSphere()
  inv.copy(m.matrixWorld).invert();ray.copy(rc.ray).applyMatrix4(inv)
- let scale=new Vector3().setFromMatrixColumn(m.matrixWorld,0).length()
+ let scale=offset.setFromMatrixColumn(m.matrixWorld,0).length()
  if(ray.distanceSqToPoint(geo.boundingSphere.center)>(geo.boundingSphere.radius+radius/scale)**2)continue
  let pos=geo.attributes.position
  for(let i=0;i<pos.count;i+=3){
@@ -116,6 +136,7 @@ export function motion(a,wish,jump,boost,dt){
  a.impulse=Math.max(0,(a.impulse||0)-dt);let acc=a.impulse>0?0:a.ground?170:moving?244:42
  let dx=wish.x*limit-v.x,dz=wish.z*limit-v.z,k=Math.min(1,acc*dt/(Math.hypot(dx,dz)||1))
  v.x+=dx*k;v.z+=dz*k
+ const local=nearby(p)
  a.blocked=false
  for(let axis of ['x','z']){
  let other=axis==='x'?'z':'x',delta=v[axis]*dt,lo=axis+'0',hi=axis+'1',side0=other+'0',side1=other+'1'
@@ -135,7 +156,7 @@ export function motion(a,wish,jump,boost,dt){
  }
  }
  }
- for(let b of blocks){
+ for(let b of local){
  if(p.y>=b.y1-.001||p.y+head<=b.y0+.001||p[other]+r<=b[side0]+.00001||p[other]-r>=b[side1]-.00001||p[axis]+r<=b[lo]||p[axis]-r>=b[hi])continue
  let pad=inset(b,other,p[other])
  if(p[axis]+r<=b[lo]+pad||p[axis]-r>=b[hi]-pad)continue
@@ -152,13 +173,13 @@ export function motion(a,wish,jump,boost,dt){
  p.x=x*28.7;p.z=z*28.7;v.x-=out*x;v.z-=out*z;a.blocked=true
  }
  }
- let bottom=floor(p,r-.0001),top=25.42
+ let bottom=floor(p,r-.0001,local),top=25.42
  if(arenaId.value===1&&gallery(p,false)>-r){
  if(p.y+head<=3.921)top=3.92-head
  if(p.y>=4.999)bottom=Math.max(bottom,5)
  if(p.y>=7.999&&gallery(p,true)>-r)bottom=8
  }
- for(let b of blocks)if(b.y0>p.y+head-.002&&overlaps(b,p,r))top=Math.min(top,b.y0-head)
+ for(let b of local)if(b.y0>p.y+head-.002&&overlaps(b,p,r))top=Math.min(top,b.y0-head)
  if(v.y<=0)bottom=support(p,bottom,a.ground?.45:0);v.y-=32*dt;p.y+=dt*v.y
  if(p.y>top){p.y=top;v.y=Math.min(0,v.y)}
  a.ground=p.y<=bottom||(ground&&v.y<=0&&p.y-bottom<.34)

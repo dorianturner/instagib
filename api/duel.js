@@ -13,11 +13,20 @@ server.on('upgrade',(req,socket,head)=>{
 })
 let waiting=null
 const send=(c,m)=>{if(c.ws.readyState===WebSocket.OPEN)c.ws.send(JSON.stringify(m))}
-const both=(r,m)=>{for(const c of r.players)send(c,m)}
+const both=(r,m)=>{
+ const json=JSON.stringify(m)
+ for(const c of r.players)if(c.ws.readyState===WebSocket.OPEN)c.ws.send(json)
+}
 const vector=a=>Array.isArray(a)&&a.length===3&&a.every(n=>Number.isFinite(n)&&Math.abs(n)<150)
 function place(c,pos,time){
- c.dead=false;c.safe=time+2000;c.next=time;c.lastStamp=-1;c.lastFire=-Infinity;c.hist=Array.from({length:40},()=>({t:-Infinity,p:[0,0,0]}))
- c.hist[0]={t:time,p:pos};c.pos=pos;c.index=0;c.lastArrival=time
+ c.dead=false;c.safe=time+2000;c.next=time;c.lastStamp=-1;c.lastFire=-Infinity
+ if(c.hist)for(const h of c.hist)h.t=-Infinity
+ else c.hist=Array.from({length:40},()=>({t:-Infinity,p:[0,0,0]}))
+ // Keep spawn coordinates immutable when the history wraps.
+ const first=c.hist[0]
+ first.t=time
+ first.p[0]=pos[0];first.p[1]=pos[1];first.p[2]=pos[2]
+ c.pos=first.p;c.index=0;c.lastArrival=time
 }
 function release(r){
  clearTimeout(r.timer)
@@ -35,8 +44,13 @@ function ballot(c,r,m){
  if(!r.ready){
  if(m?.op!=='vote'||!validMap(m.map)||r.votes[c.id]===m.map)return
  r.votes[c.id]=m.map
- both(r,{op:'ballot',votes:r.votes})
- if(r.votes.every(validMap))resolve(r)
+ // Never extend the original deadline or restart the clock on a changed vote.
+ if(r.votes.every(validMap)&&r.until-now()>3000){
+ clearTimeout(r.timer)
+ r.until=now()+3000
+ r.timer=setTimeout(()=>resolve(r),3000)
+ }
+ both(r,{op:'ballot',votes:r.votes,until:r.until})
  }else if(m?.op==='ready'){
  r.ready[c.id]=true
  if(!r.ready.every(Boolean))return
@@ -48,8 +62,10 @@ function ballot(c,r,m){
 function finish(r,reason){
  if(r.over)return
  r.over=true;clearTimeout(r.timer)
- both(r,{op:reason,score:r.players.map(p=>p.kills)})
- if(reason==='end'&&r.players.every(p=>p.canVote)){
+ const voting=reason==='end'&&r.players.every(p=>p.canVote)
+ if(voting)r.until=now()+16000
+ both(r,{op:reason,score:r.players.map(p=>p.kills),until:r.until})
+ if(voting){
  r.votes=[null,null]
  r.timer=setTimeout(()=>resolve(r),16000)
  }else for(const c of r.players){c.room=null;c.ws.close(1000)}
@@ -98,10 +114,11 @@ function receive(c,data,binary){
  if(c.dead||m?.op!=='shot'||!vector(m.from)||!vector(m.point))return
  const fired=c.modern&&Number.isFinite(m.stamp)&&Math.abs(m.stamp-(t-r.start))<600?m.stamp:t-r.start
  if(fired-c.lastFire<510||t<c.next-180)return
- if(Math.hypot(...m.from.map((v,i)=>v-c.pos[i]))>5)return
+ const ox=m.from[0]-c.pos[0],oy=m.from[1]-c.pos[1],oz=m.from[2]-c.pos[2]
+ if(ox*ox+oy*oy+oz*oz>25)return
  c.safe=0;c.lastFire=fired;c.next=Math.max(t-65,c.next)+535
  // The shooter's rendered mesh supplies contact; check it against recent opponent motion.
- const plausible=foe.hist.some(h=>(t-h.t<360||h.p===foe.pos)&&Math.hypot(h.p[0]-m.point[0],h.p[2]-m.point[2])<1.36&&m.point[1]>h.p[1]-.72&&m.point[1]<h.p[1]+2.7)
+ const plausible=m.hit&&!foe.dead&&t>=foe.safe&&foe.hist.some(h=>(t-h.t<360||h.p===foe.pos)&&(h.p[0]-m.point[0])**2+(h.p[2]-m.point[2])**2<1.36**2&&m.point[1]>h.p[1]-.72&&m.point[1]<h.p[1]+2.7)
  const hit=!foe.dead&&t>=foe.safe&&plausible&&[1,2,3].includes(m.hit)?m.hit:0
  if(hit){foe.dead=true;foe.revive=t+650;c.kills++}
  both(r,{op:'shot',id:c.id,seq:Number.isSafeInteger(m.seq)?m.seq:0,from:m.from,point:m.point,hit,shield:!!m.hit&&t<foe.safe,t})

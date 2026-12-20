@@ -35,7 +35,7 @@
 | ![The nave](docs/cathedral.jpg) | ![Bronze bell and galleries](docs/bellfoundry.jpg) | ![Moonlit court](docs/mourning.jpg) |
 | Launch above the nave for long shots. | Circle the bell or cut under a crescent gallery. | Take the centre arch or flank through either side passage. |
 
-Vote on the results screen. The most votes win. A split picks randomly between the tied maps. Online voting closes after both votes or 16 seconds. With no votes, all three maps are eligible. Both players choose **Play next** to continue together. In practice your choice decides immediately.
+Vote on the results screen. The most votes win. A split picks randomly between the tied maps. Online voting lasts up to 16 seconds. Once both players vote, the remaining time drops to three seconds or less. You can change your vote until the countdown ends. With no votes, all three maps are eligible. Both players choose **Play next** to continue together. In practice your choice decides immediately.
 
 **Find match** starts a warm-up against Maw on Duelist. When a human joins, the score resets and a fresh two-minute duel begins. The public queue pairs whoever is waiting. There are no private rooms.
 

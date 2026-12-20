@@ -4,7 +4,8 @@ import {V,pi,TAU,sin,cos,clamp,scene,cam,group,mesh,mat,ring,ball,tube,glow,shad
 import {box,batch} from './court'
 const iron=0x34313b,ebony=0x19151d,wood=0x632b1d,gold=0xe7a24f,steel=0xbfc1d0,ember=0xff5325,ruby=0xaa092c,bone=0xffe6af
 const line=new T.CylinderGeometry(1,1,1,12),up=V(0,1,0)
-function join(m,a,b,r){let d=b.clone().sub(a);m.position.lerpVectors(a,b,.5);m.scale.set(r,d.length(),r);m.quaternion.setFromUnitVectors(up,d.normalize());return m}
+const rodDelta=V()
+function join(m,a,b,r){let d=rodDelta.subVectors(b,a);m.position.lerpVectors(a,b,.5);m.scale.set(r,d.length(),r);m.quaternion.setFromUnitVectors(up,d.normalize());return m}
 function rod(g,c,a,b,r,lit=true){return join(mesh(g,line,c,0,0,0,lit),a,b,r)}
 function band(g,c,points,w){return mesh(g,new T.TubeGeometry(new T.CatmullRomCurve3(points),28,w,10,false),c)}
 export const hand=new T.Scene(),eye=new T.PerspectiveCamera(65,1,.01,5)

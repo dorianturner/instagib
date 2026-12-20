@@ -17,7 +17,7 @@ const bead=new T.SphereGeometry(1,8,5),sphere=new T.SphereGeometry(1,16,10),pipe
 export function ball(g,c,x,y,z,r,lit=true){let m=mesh(g,r<.05?bead:sphere,c,x,y,z,lit);m.scale.setScalar(r);return m}
 export function tube(g,c,x,y,z,r,h,lit=true){let m=mesh(g,pipe,c,x,y,z,lit);m.scale.set(r,h,r);return m}
 export function ring(g,c,x,y,z,r,w,flat=true,lit=false){
- let m=mesh(g,new T.TorusGeometry(r,w,r<.5?5:7,r>3?108:r<.3?24:44),c,x,y,z,lit);if(flat)m.rotation.x=pi/2;return m
+ let m=mesh(g,new T.TorusGeometry(r,w,r<.5?5:w<.09?5:7,r>3?Math.min(108,Math.ceil(40+6*r)):r<.3?20:r<.5?28:40),c,x,y,z,lit);if(flat)m.rotation.x=pi/2;return m
 }
 export function texture(n,draw){
  let c=document.createElement('canvas');c.width=c.height=n;draw(c.getContext('2d'),n)
