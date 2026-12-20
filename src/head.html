@@ -1,7 +1,7 @@
-<!doctype html><html lang=en><meta charset=utf-8><link rel=icon href="data:,"><title>VESPER</title>
+<!doctype html><html lang=en><meta charset=utf-8><link rel=icon href="data:,"><title>BOLT</title>
 <style>
 *{box-sizing:border-box}body{background:#090504;margin:0;overflow:hidden;color:#ffe6b7;font:15px system-ui}canvas,main,#edges{position:absolute;inset:0}#edges{pointer-events:none;background:radial-gradient(ellipse,#08031900 45%,#08031385);transition:box-shadow 150ms}
-main{display:flex;align-items:center;background:linear-gradient(90deg,#08040386,#080403a8 28%,transparent 53%),url(ART) center/cover;padding-left:3vw}
+main{display:flex;align-items:center;background:linear-gradient(90deg,#070611f5,#090611df 20%,#090612ab 33%,transparent 46%),url(ART) 59% center/cover;padding-left:3vw}
 article{width:38vw;text-align:center;animation:rise .55s ease-out}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}}
 h1{font:normal 8.2vw/1 Georgia;letter-spacing:.056em;margin:0 -.06em 0 0;background:linear-gradient(#fffce4 20%,#ffcb84 68%,#bc613a);background-clip:text;color:transparent;filter:drop-shadow(0 6px 16px #560b00)}
@@ -18,7 +18,7 @@ kbd{text-align:left;color:#ffb478;font:bold 13px system-ui}
 input{accent-color:#e89351;width:45%}#song{font-size:11px;letter-spacing:.12em;width:100%}
 article:has(#options:not([hidden])) h1,article:has(#options:not([hidden])) svg,article:has(#options:not([hidden])) nav{display:none}
 @media(max-height:550px){#options{font-size:12px;max-height:95vh;overflow:auto}}
-@font-face{font-family:VesperDigits;src:local('Old English Text MT'),local('UnifrakturCook'),local('Castellar')}
+@font-face{font-family:BoltDigits;src:local('Old English Text MT'),local('UnifrakturCook'),local('Castellar')}
 main,#results{transition:opacity .38s ease,visibility .38s}
 main.away,#results{opacity:0;pointer-events:none;visibility:hidden}
 #results{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:radial-gradient(ellipse,#1309187d,#07050ded 81%);color:#ffdc99}
@@ -27,13 +27,13 @@ main.away,#results{opacity:0;pointer-events:none;visibility:hidden}
 #results>div{width:min(560px,88vw);transform:translateY(20px);transition:transform .8s ease}
 #results.show>div{transform:none}
 #outcome{font:clamp(52px,12vh,132px)/1.18 'Old English Text MT',Georgia;text-shadow:0 0 42px #bd321d}
-#score{font:clamp(42px,9vh,96px)/1.2 VesperDigits,Georgia;color:#fff0ca;white-space:pre}
-#accuracy{font:23px VesperDigits,Georgia;margin:1vh 0 5vh}
+#score{font:clamp(42px,9vh,96px)/1.2 BoltDigits,Georgia;color:#fff0ca;white-space:pre}
+#accuracy{font:23px BoltDigits,Georgia;margin:1vh 0 5vh}
 #rematch{border-block:1px solid;border-image:linear-gradient(90deg,transparent,#dfab66,transparent) 1;background:linear-gradient(90deg,transparent,#861d0d9c,transparent)}
 #options:not([hidden]),nav{animation:rise .26s ease}
-body,h1,button,kbd,#song,#tag,#options{font-family:VesperDigits,Georgia,serif;font-weight:400;text-transform:none;letter-spacing:.035em}
+body,h1,button,kbd,#song,#tag,#options{font-family:BoltDigits,Georgia,serif;font-weight:400;text-transform:none;letter-spacing:.035em}
 body,#options,kbd,button{font-size:clamp(18px,1.6vw,30px)}
-h1{font-size:10vw}
+h1{font-size:9.6vw;letter-spacing:.045em;padding:.07em 0;filter:drop-shadow(0 4px 14px #1b0508)}
 #find{font-size:clamp(24px,2.35vw,42px)}
 #song{font-size:clamp(17px,1.42vw,25px)}
 button:hover,button:focus-visible{letter-spacing:.07em}
@@ -73,9 +73,11 @@ article:has(#setup:not([hidden])) nav{display:none}
 #fight{border-block:1px solid #be864e;background:linear-gradient(90deg,transparent,#86201d,transparent)}
 #fight,#cancelBot{margin:3px auto;padding:.3em}
 @media(max-height:620px){article:has(#setup:not([hidden])) h1,article:has(#setup:not([hidden])) svg{display:none}}
+@media(max-aspect-ratio:3/2){article:not(:has(#options:not([hidden]),#setup:not([hidden]))){width:31vw}h1{font-size:9vw}main{padding-left:2vw;background-position:54% center}}
+@media(min-aspect-ratio:19/10){main{background-size:100% 100%,auto 100%;background-position:right center;background-repeat:no-repeat;background-color:#070611}article{margin-left:calc((100vw - 178vh)*.38)}}
 </style><body><canvas id=screen></canvas><div id=edges></div><canvas id=hud></canvas>
 <div id=messages><div id=feed aria-live=polite></div><input hidden id=chat placeholder="Duel chat" maxlength=140 autocomplete=off aria-label="Duel chat"></div>
-<main><article><h1>Vesper</h1>
+<main><article><h1>BOLT</h1>
 <svg viewBox="0 0 400 50" fill="none" stroke="#f2b971"><path d="M0 24H152L188 16L200 4L212 16L248 24H400M104 29H161L192 25L200 48L208 25L239 29H296M170 13L200 24L230 13M200 4V48"/><path d="M200 13L206 23L200 36L194 23Z" fill="#f05320"/></svg>
 <nav><b id=tag></b><button id=find>Find match</button><button id=start>Play bots</button><button id=settings>Settings</button><button id=controls>Controls</button><button id=home hidden>Main menu</button><small id=note></small></nav>
 <div id=setup hidden>

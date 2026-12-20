@@ -66,3 +66,27 @@ for(const l of [0,1,2,3]){
  assert.equal(make().info().habits.high,0)
 }
 console.log('Hearing delay, memory and reset passed')
+
+// In an open lane, Maw should peel out of close range and shoot while circling.
+try{
+ let seed=42
+ Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const a={p:V(0,0,6),v:V(),forward:V(),ground:true,boost:100,step:0}
+ const b={p:V(),ground:true,dead:false,safe:0}
+ let mid=0,lateral=0,shots=0
+ const brain=controller(1,0,{wall:()=>100,cast:()=>false,near:()=>false,log(){},
+ motion:(a,w,j,boost,dt)=>{
+ a.v.copy(w).multiplyScalar(15.5);a.p.addScaledVector(a.v,dt)
+ },
+ fire:()=>{if(a.v.length()>10)shots++;a.cd=.54}})
+ brain.spawn(a,0)
+ for(let i=0;i<1200;i++){
+ a.cd-=1/120;brain.tick(a,b,i/120,1/120)
+ if(i<240)continue
+ const r=a.p.length()
+ if(r>=10&&r<=20)mid++
+ if(Math.abs(a.p.x*a.v.z-a.p.z*a.v.x)>10*r)lateral++
+ }
+ assert.ok(mid>720&&lateral>640&&shots>1,JSON.stringify({mid,lateral,shots}))
+ console.log('Mid-range orbit and moving shots passed')
+}finally{Math.random=original}

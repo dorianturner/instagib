@@ -13,12 +13,12 @@ export const levels=[
 ]
 export const styles=[
  // name, spacing, aggression, air, cover, patience, feints, trim
- ['Maw',7,1,.45,.22,.25,.23,0xff3c37],
+ ['Maw',14,1,.45,.22,.25,.23,0xff3c37],
  ['Vesper',14,.58,1,.24,.56,.45,0xff89c8],
- ['Wraith',13,.44,.52,1,.68,.65,0xa78cff],
- ['Rook',20,.29,.66,.83,.8,.28,0xffbd59],
- ['Thorn',12,.42,.43,.84,.63,1,0xff6186],
- ['Havoc',8,.95,.96,.11,.08,.53,0xff7524],
+ ['Wraith',15,.44,.52,1,.68,.65,0xa78cff],
+ ['Rook',18,.29,.66,.83,.8,.28,0xffbd59],
+ ['Thorn',15,.42,.43,.84,.63,1,0xff6186],
+ ['Havoc',13,.95,.96,.11,.08,.53,0xff7524],
  ['The Saint',17,.35,.28,.61,1,.19,0xffeed0]
 ]
 const routes=[V(0,0,0)]
@@ -159,7 +159,7 @@ export function controller(level,style,{wall,cast,near,motion,fire,log}){
  const high=style===3&&a.p.y<5&&t>=nextBoost
  const blocked=!!coverSpot
  const pick=[
- ['rush',bold*1.28+(vulnerable?1.7:0)+(r>20?.7:0)-(loading?.85:0)],
+ ['rush',r>range+2&&!loading?bold*.72+(vulnerable?1.7:0)+(r>20?.55:0):0],
  ['break',loading?1.43+cover:0],
  ['bait',!loading&&!vulnerable&&r>6?trick+.5+habits.trigger*.57:0],
  ['perch',high?1.35:0],
@@ -174,6 +174,7 @@ export function controller(level,style,{wall,cast,near,motion,fire,log}){
  if(score>best){best=score;task=key}
  }
  until=t+rand(.32,.82)
+ if(task==='rush')until=Math.min(t+.32,Math.max(t+.15,ready))
  if(task==='break')until=t+Math.max(.2,a.cd-.06)
  if(task==='bait'||task==='peek'){
  peek=t+rand(.13,.27);until=peek+rand(.26,.44)
@@ -209,11 +210,17 @@ export function controller(level,style,{wall,cast,near,motion,fire,log}){
  if(stuck){side*=-1;route=null;escape=t+.31}
  }
  if(t>=nextMove){
- side=Math.random()<.8?-side:side
- nextMove=t+rand(.13,.64)*(1.17-skill*.41)
- hold=t+(Math.random()<.12+trick*.10?rand(.09,.18):0)
+ side=Math.random()<.69?-side:side
+ nextMove=t+rand(.76,1.68)*(1.1-skill*.18)
+ hold=t+(Math.random()<.09+trick*.08?rand(.09,.18):0)
  drift.set(rand(-1,1),rand(-.82,.82),rand(-1,1))
  }
+ // Keep an arc through short losses of sight, using only the delayed observation.
+ const orbit=last&&t-last.t<.78
+ const radial=orbit?last.p.clone().addScaledVector(last.v,Math.min(.33,t-last.t)).sub(a.p):null
+ if(radial)radial.y=0
+ const radius=radial?.length()??Infinity
+ if(radial)radial.normalize()
  const attack=seen&&r<24
  if(attack&&(t>=until||["listen","intercept","ambush","search"].includes(task))){
  coverSpot=findCover(eye,last.p)
@@ -260,14 +267,21 @@ export function controller(level,style,{wall,cast,near,motion,fire,log}){
  wish.copy(delta)
  if(task==='ambush')wish.setScalar(0)
  else if(attack&&task!=='perch'&&!(coverSpot&&goal.equals(coverSpot))){
- let forward=clamp((dist-range+(habits.spacing-14)*.16)*.18,-.68,.78)
- if(task==='rush')forward=1
- if(task==='duel'&&style===3&&a.p.y>4&&r>11)forward=0
- if(task==='break'||task==='reverse')forward=-.88
- if(dist<3.6)forward=-1
- wish.multiplyScalar(forward).addScaledVector(strafe,side*(task==='rush'?.4:1))
- if(task==='bait'&&t<peek)wish.negate()
+ const target=range+(task==='break'?2:task==='rush'&&ready>t?-2:0)
+ const closing=a.v.dot(radial)
+ let forward=clamp((radius-target)*.29-.024*closing+.14,-1.55,1.1)
+ if(task==='reverse')forward=-1.2
+ if(task==='bait'&&t<peek)forward-=.35
+ wish.copy(radial).multiplyScalar(forward).addScaledVector(strafe.set(-radial.z,0,radial.x),side)
+ // Reverse before pinning against stone, rather than cutting across the opponent.
+ if(wall(eye,wish.normalize())<3.6){
+ const alt=radial.clone().multiplyScalar(forward).addScaledVector(strafe,-side).normalize()
+ if(wall(eye,alt)>4.6){wish.copy(alt);side*=-1;nextMove=t+.8}
+ }
  if(hold>t&&task==='duel')wish.setScalar(0)
+ }
+ if(orbit&&radius<range+1.5&&!attack&&task==='intercept'){
+ wish.set(-radial.z,0,radial.x).multiplyScalar(side).addScaledVector(radial,(radius-range)*.3)
  }
  if(style===3&&attack&&a.p.y>4&&task==='duel'&&a.ground)wish.setScalar(0)
  if(t<hesitate||coverSpot&&goal.equals(coverSpot)&&dist<.8)wish.setScalar(0)
@@ -277,7 +291,7 @@ export function controller(level,style,{wall,cast,near,motion,fire,log}){
  let best=-Infinity,chosen=wish.clone()
  for(const angle of [.55,-.55,1.1,-1.1,1.58,-1.58,2.3,-2.3]){
  const option=wish.clone().applyAxisAngle(up,angle*side)
- const score=Math.min(8,wall(eye,option))+.9*option.dot(delta)-Math.abs(angle)*1.1
+ const score=Math.min(8,wall(eye,option))+.9*option.dot(delta)-Math.abs(angle)*1.1-(radius<range?Math.max(0,option.dot(radial))*6:0)
  if(score>best){best=score;chosen.copy(option)}
  }
  wish.copy(chosen)
@@ -289,12 +303,22 @@ export function controller(level,style,{wall,cast,near,motion,fire,log}){
  if(steer.length()<1.5)wish.setScalar(0)
  else wish.copy(steer.normalize())
  }else landing=null
- const high=rise>2.8&&dist<25&&(!attack||task==='perch'||task==='vault')
+ // Break out tangentially if either duelist closes too fast.
+ if(radius<11.8){
+ landing=null
+ const peel=clamp((12.6-radius)*.35,.28,2.3)
+ wish.set(-radial.z,0,radial.x).multiplyScalar(side).addScaledVector(radial,-peel).normalize()
+ if(wall(eye,wish)<2.5){
+ const other=V(radial.z,0,-radial.x).multiplyScalar(side).addScaledVector(radial,-peel*.42).normalize()
+ if(wall(eye,other)>wall(eye,wish)){wish.copy(other);side*=-1;nextMove=t+.75}
+ }
+ }
+ const high=rise>2.8&&dist<25&&radius>13&&(!attack||task==='perch')
  if(a.boost<=0&&t>nextBoost&&(a.ground||!airChain&&a.v.y<3&&skill>.45&&a.p.y<15&&!landing)&&!commit&&t>life+.28){
  const vertical=task==='vault'||high||stuck>=2||obstruction<2.4&&a.ground||(task==='peek'||task==='bait')&&t>=peek&&peekHigh
  const dodge=attack&&a.p.y<12&&(task==='break'||ready>t)&&Math.random()<skill*air*air*.33
  if(vertical||dodge){
- const dest=high?goal:a.p.clone().addScaledVector(wish,rand(7,16))
+ const dest=high?goal:a.p.clone().addScaledVector(wish,orbit?rand(6,10):rand(7,16))
  launch=arc(a,eye,dest)
  if(launch&&high&&!dodge){landing=dest.clone();flight=t+1.93}
  if(a.p.y>12&&!high)launch=null

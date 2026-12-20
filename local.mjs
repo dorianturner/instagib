@@ -2,7 +2,7 @@ import http from 'node:http'
 import {createReadStream,statSync} from 'node:fs'
 import {extname} from 'node:path'
 import duel from './api/duel.js'
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.png':'image/png','.mp3':'audio/mpeg'}
+const types={'.webp':'image/webp','.html':'text/html; charset=utf-8','.js':'text/javascript','.png':'image/png','.mp3':'audio/mpeg'}
 const server=http.createServer((req,res)=>{
  const path=req.url.split('?')[0]
  const file=path==='/'?'dist/index.html':'dist'+path
@@ -27,4 +27,4 @@ server.on('upgrade',(req,socket,head)=>{
  duel.emit('upgrade',req,socket,head)
 })
 const port=Number(process.env.PORT||8766),host=process.env.HOST||'127.0.0.1'
-server.listen(port,host,()=>console.log('Vesper http://'+host+':'+port))
+server.listen(port,host,()=>console.log('BOLT http://'+host+':'+port))

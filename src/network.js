@@ -61,7 +61,7 @@ export function network(onEvent){
  function connect(){
  close()
  net.seeking=true;net.status='Connecting';best=Infinity;net.rtt=0
- const url=globalThis.VESPER_RELAY||(location.protocol==='file:'?'ws://127.0.0.1:8766/duel':(location.protocol==='https:'?'wss://':'ws://')+location.host+(globalThis.VESPER_STANDALONE?'/duel':'/api/duel'))
+ const url=globalThis.BOLT_RELAY||(location.protocol==='file:'?'ws://127.0.0.1:8766/duel':(location.protocol==='https:'?'wss://':'ws://')+location.host+(globalThis.BOLT_STANDALONE?'/duel':'/api/duel'))
  let socket
  function lost(){
  if(socket!==ws)return

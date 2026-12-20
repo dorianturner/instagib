@@ -1,6 +1,6 @@
 # Artwork, audio and dependencies
 
-The menu illustration was generated for Vesper. The user supplied the following recordings. No redistribution license for them is included here. Check permissions before making a repository or deployment public. Anyone who can play the hosted game can download the audio.
+The BOLT menu is a staged in-engine capture. Gameplay clips use the game renderer and scripted inputs. The user supplied the following recordings. No redistribution license for them is included here. Check permissions before making a repository or deployment public. Anyone who can play the hosted game can download the audio.
 
 - Oppidan — You and I and Gravity
 - Disclosure — White Noise

@@ -33,14 +33,14 @@ function board(){
  boardLayer.width=Math.ceil(207*ratio);boardLayer.height=Math.ceil(67*ratio)
  bc.scale(ratio,ratio);bc.textAlign='center'
  bc.fillStyle='#0d0816ac';bc.fillRect(0,0,207,67)
- bc.fillStyle='#ffcf90';bc.font='15px VesperDigits,Georgia'
+ bc.fillStyle='#ffcf90';bc.font='15px BoltDigits,Georgia'
  for(let [s,x] of [['K',111],['D',140],['ACC',179]])bc.fillText(s,x,17)
  bc.textAlign='left';bc.fillText('First to 20',9,17)
  let y=38
  for(let a of [...actors].sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths)){
  if(a===me){bc.fillStyle='#eaa95f39';bc.fillRect(0,y-14,207,19)}
- bc.fillStyle=a===me?'#ffe19a':'#fff3e4';bc.font='17px VesperDigits,Georgia';bc.textAlign='left';bc.fillText(names[a.i+1],9,y)
- bc.textAlign='center';bc.font='16px VesperDigits,Georgia';bc.fillText(a.kills,111,y);bc.fillText(a.deaths,140,y);bc.fillText(a.shots?Math.round(100*a.kills/a.shots)+'%':'—',179,y)
+ bc.fillStyle=a===me?'#ffe19a':'#fff3e4';bc.font='17px BoltDigits,Georgia';bc.textAlign='left';bc.fillText(names[a.i+1],9,y)
+ bc.textAlign='center';bc.font='16px BoltDigits,Georgia';bc.fillText(a.kills,111,y);bc.fillText(a.deaths,140,y);bc.fillText(a.shots?Math.round(100*a.kills/a.shots)+'%':'—',179,y)
  y+=19
  }
  }
@@ -317,10 +317,10 @@ function draw(){
  c.shadowColor='#080410';c.shadowBlur=0
   c.textAlign='center';board()
  if(online){
- c.font='19px VesperDigits,Georgia';c.fillStyle='#ffe5ab'
+ c.font='19px BoltDigits,Georgia';c.fillStyle='#ffe5ab'
  c.fillText(duel?('Duel   '+net.rtt+' ms'):net.status+'   ·   Warm-up',x-116,38-y)
  if(duel&&net.elapsed()<0||!duel&&notice&&age<noticeUntil){
- c.font='32px VesperDigits,Georgia'
+ c.font='32px BoltDigits,Georgia'
  c.fillText(duel?'Match found':notice,0,-y*.31)
  }
  }
@@ -331,8 +331,8 @@ function draw(){
  c.strokeStyle=m.head?'#ffdc65':'#ff6a65';c.lineWidth=2
  c.strokeRect(-5,-5,10,10);if(m.head)c.strokeRect(-8,-8,16,16);c.restore()
  }
- c.font='30px VesperDigits,Georgia';c.fillStyle='#ffdd97';c.fillText(me.kills,-55,-y+45)
- c.fillStyle='#fff0c9';c.font='24px VesperDigits,Georgia';let secs=Math.ceil(remaining)
+ c.font='30px BoltDigits,Georgia';c.fillStyle='#ffdd97';c.fillText(me.kills,-55,-y+45)
+ c.fillStyle='#fff0c9';c.font='24px BoltDigits,Georgia';let secs=Math.ceil(remaining)
  c.fillText(Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'),0,-y+43)
  c.save()
  if(banner&&bannerUntil>age){
@@ -343,21 +343,21 @@ function draw(){
  c.fillStyle=g;c.fillRect(-197,-24,394,48)
  c.fillStyle=head?'#ffdf83':'#ff9b75'
  for(let i of [-1,1]){c.fillRect(-106,i*23,212,1);c.fillText('◆',i*132,5)}
- c.font='27px VesperDigits,Georgia';c.fillText(banner,0,8)
+ c.font='27px BoltDigits,Georgia';c.fillText(banner,0,8)
  }
  c.restore()
- c.save();c.font='18px VesperDigits,Georgia'
+ c.save();c.font='18px BoltDigits,Georgia'
  if(me.dead&&!victory){
  let u=clamp((respawnDelay-me.dead)*2.4,0,1)
  c.fillStyle='rgba(16,3,12,'+u*.58+')';c.fillRect(-x,-y,width,height)
- c.globalAlpha=u;c.fillStyle='#ffcdac';c.font='23px VesperDigits,Georgia'
+ c.globalAlpha=u;c.fillStyle='#ffcdac';c.font='23px BoltDigits,Georgia'
  c.fillText(me.dead>.001?'Respawn   '+me.dead.toFixed(1):'Click or Space to respawn',0,42)
  c.fillStyle='#ff9057';let w=116*(1-me.dead/respawnDelay);c.fillRect(-w,58,2*w,1)
  }
  else if(me.safe>age){c.fillStyle='#99ffff';c.fillText('◇  '+(me.safe-age).toFixed(1),0,62)}
  if(bots[0].dead){c.fillStyle='#ffa18d';c.fillText(names[1]+'   '+(bots[0].dead>.001?bots[0].dead.toFixed(1):'†'),0,-y+75)}
  c.restore()
- c.fillStyle='#ff8491';c.font='30px VesperDigits,Georgia';c.fillText(Math.max(...bots.map(b=>b.kills)),55,-y+45)
+ c.fillStyle='#ff8491';c.font='30px BoltDigits,Georgia';c.fillText(Math.max(...bots.map(b=>b.kills)),55,-y+45)
  for(let a of bots)if(!a.dead){
  let q=cam.worldToLocal(at(a))
  if(q.z<0&&Math.abs(q.x)<-q.z*.76*cam.aspect&&Math.abs(q.y)<-q.z*.76)continue
@@ -370,7 +370,7 @@ function draw(){
  if(airUntil>age&&!me.dead){
  const u=1-(airUntil-age)/1.06
  c.save();c.translate(0,-y*.67);c.globalAlpha=Math.min(1,6*(1-u))
- c.fillStyle='#fff0b6';c.strokeStyle='#ffce73';c.lineWidth=1.5;c.font='24px VesperDigits,Georgia';c.fillText('Midair',0,6)
+ c.fillStyle='#fff0b6';c.strokeStyle='#ffce73';c.lineWidth=1.5;c.font='24px BoltDigits,Georgia';c.fillText('Midair',0,6)
  for(let k of [-1,1])for(let j=0;j<3;j++){
  let w=1-Math.exp(-u*15)
  c.beginPath();c.moveTo(k*(48+4*j),j*4-5);c.lineTo(k*(60+4*j),j*4-5);c.lineTo(k*(60+(46-j*13)*w),j*4-5-w*(16-j*4));c.stroke()
@@ -402,7 +402,7 @@ function draw(){
  c.translate(0,-y*.30)
  c.globalAlpha=Math.min(1,glow*5)
  c.scale(1+Math.exp(-a*18)*.32,1+Math.exp(-a*18)*.32)
- c.fillStyle=streak>=5?'#ff9356':'#ffd98d';c.font='20px VesperDigits,Georgia'
+ c.fillStyle=streak>=5?'#ff9356':'#ffd98d';c.font='20px BoltDigits,Georgia'
  c.shadowBlur=7;c.shadowColor='#9d1804'
  c.fillText('✦   '+streak+' Kill streak   ✦',0,0)
  c.strokeStyle='#ffca72';c.lineWidth=1.5
@@ -530,7 +530,7 @@ function paintSetup(){
  Array.from(ranks.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===level))
  $('botName').textContent=styles[style][0]
  $('botName').style.color='#'+styles[style][7].toString(16)
- $('style').textContent=['Relentless pursuit','Aerial duels','Cover and ambush','High ground','Feints and traps','Reckless flicks','Patient precision'][style]
+ $('style').textContent=['Pressure and pursuit','Aerial duels','Cover and ambush','High ground','Feints and traps','Reckless flicks','Patient precision'][style]
 }
 levels.forEach(([label],i)=>{
  const b=document.createElement('button');b.textContent=label
