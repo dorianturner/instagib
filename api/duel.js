@@ -1,5 +1,5 @@
 import {arenas,original,width,validMap,winner} from '../src/arenas.js'
-import {seconds} from '../src/modes.js'
+import {seconds,killLimit} from '../src/modes.js'
 import {randomUUID} from 'node:crypto'
 import http from 'node:http'
 import {WebSocketServer, WebSocket} from 'ws'
@@ -118,7 +118,7 @@ function resume(c,id,s){
  !validMap(s.map)||!Number.isFinite(s.at)||Math.abs(Date.now()-s.at)>10000||
  !(Number.isFinite(s.elapsed)&&s.elapsed>=0&&s.elapsed<600000)||
  !Array.isArray(s.players)||s.players.length!==2||!s.players.every(p=>vector(p?.pos)&&
- Number.isInteger(p.kills)&&p.kills>=0&&p.kills<20&&typeof p.dead==='boolean'&&
+ Number.isInteger(p.kills)&&p.kills>=0&&p.kills<killLimit('deathmatch')&&typeof p.dead==='boolean'&&
  [p.next,p.safe,p.revive].every(Number.isFinite)))return c.ws.close(1008)
  c.pool=1;c.saints=c.canVote=c.modern=true;c.id=id
  const peer=transfers.get(s.key)
@@ -171,7 +171,7 @@ function receive(c,data,binary){
  const hit=!foe.dead&&t>=foe.safe&&plausible&&[1,2,3].includes(m.hit)?m.hit:0
  if(hit){foe.dead=true;foe.revive=t+650;c.kills++}
  both(r,{op:'shot',id:c.id,seq:Number.isSafeInteger(m.seq)?m.seq:0,from:m.from,point:m.point,hit,shield:!!m.hit&&t<foe.safe,t})
- if(c.kills>=20)finish(r,'end')
+ if(c.kills>=killLimit(r.mode))finish(r,'end')
  return
  }
  if(!r||r.over||data.length!==36||c.dead||t<r.start)return

@@ -1,7 +1,7 @@
 import {listen,water,strike,release,reflection,remoteShot} from './room'
 import {particles,resetFX,wake,foot,impact,burst,runnels} from './effects'
 import {bloody} from './impacts'
-import {seconds,modeName} from './modes'
+import {seconds,modeName,killLimit} from './modes'
 import {medals,longshotDistance} from './medals'
 import {enqueue,resetMedals,paintMedals,primeIcons,recap} from './insignia'
 import {reward} from './audio'
@@ -61,15 +61,40 @@ function loadMap(id){
 loadMap(0)
 gl.autoClear=false
 gl.info.autoReset=false
-const bow=crossbow(),actors=[-1,0].map(i=>({i,p:V(),v:V(),forward:V(),model:i<0?null:knight(i)})),me=actors[0],bots=actors.slice(1)
-indexTargets(bots[0].model.targets)
+const bow=crossbow(),me={i:-1,p:V(),v:V(),forward:V(),model:null}
+const actors=[me],bots=[],pool=[]
+function roster(size){
+ while(pool.length<size){
+ const i=pool.length,model=knight(i)
+ indexTargets(model.targets)
+ pool.push({i,p:V(),v:V(),forward:V(),model})
+ }
+ actors.length=1;bots.length=0
+ for(const b of pool){
+ b.model.g.visible=b.model.shade.visible=b.i<size
+ if(b.i<size){actors.push(b);bots.push(b)}
+ }
+}
+function topScore(){
+ let score=0
+ for(const b of bots)score=Math.max(score,b.kills)
+ return score
+}
+function nearestBot(){
+ let closest=bots[0],best=Infinity
+ for(const b of bots)if(!b.dead){
+ const d=me.p.distanceToSquared(b.p)
+ if(d<best){closest=b;best=d}
+ }
+ return closest
+}
 const manualToss=.78,killToss=.52,killStyles=[0,1,5,3]
 let tossDuration=manualToss
 let styleId=0,manual=0,lowFX=false,perfect=false,revenge=false,heads=0,chain=0
 let lastDust=-10,zoomAt=-10,nearAt=-10,nearSide=0,lastKill=-10,flourish=0,airUntil=0,airShot=0,shotSeq=0,predicted=0
 let online=false,duel=false,spawnPending=false,notice='',noticeUntil=0
 const difficulty=adaptiveSkill()
-let brain,style=0,setupPending=true
+let setupPending=true
 const net=network(networkEvent)
 const aimHistory=Array.from({length:48},()=>({t:-10,y:0,p:0}))
 const pending=new Map()
@@ -86,10 +111,10 @@ function snapshot(d,length,victim){
  if(wall&&wall.point.distanceTo(ray)>.6){thread=wall.point;break}
  }
  }
- return {air:!me.ground,flying:!bots[0].ground,fast:me.v.length()>22,
+ return {air:!me.ground,flying:!victim?.ground,fast:me.v.length()>22,
  distance:length,closeCall:age-nearAt<.7,thread,flick,quick:keys.ShiftLeft&&age-zoomAt<.24,
- last:remaining<=3,winning:me.kills>=19||remaining<=3&&me.kills===bots[0].kills,
- revenge,broken:bots[0].chain||0,shot:me.shots+1}
+ last:remaining<=3,winning:me.kills>=killLimit(mode)-1||remaining<=3&&me.kills===topScore(),
+ revenge,broken:victim?.chain||0,shot:me.shots+1}
 }
 let marks=[],head=false
 // Cache the leaderboard until a statistic, rival or resolution changes.
@@ -99,13 +124,13 @@ let boardKey=-1,boardName=''
 const timerLayer=document.createElement('canvas'),tc=timerLayer.getContext('2d')
 let timerKey=-1
 function scoreClock(y){
- const secs=Math.ceil(remaining),key=(secs*21+me.kills)*21+bots[0].kills
+ const secs=Math.ceil(remaining),rival=topScore(),key=(secs*21+me.kills)*21+rival
  if(key!==timerKey){
  timerKey=key
  tc.clearRect(0,0,180,60)
  tc.font='30px BoltDigits,Georgia';tc.textAlign='center'
  tc.fillStyle='#ffdd97';tc.fillText(me.kills,35,45)
- tc.fillStyle='#ff8491';tc.fillText(bots[0].kills,145,45)
+ tc.fillStyle='#ff8491';tc.fillText(rival,145,45)
  tc.fillStyle='#fff0c9';tc.font='24px BoltDigits,Georgia'
  tc.fillText(Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'),90,43)
  }
@@ -113,15 +138,17 @@ function scoreClock(y){
 }
 const names=['You','Maw','Vex','Belial','Scorn','Ash']
 function board(){
- const foe=bots[0],key=((me.kills*32+me.deaths)*1024+me.shots)*1024+foe.shots
+ const heightPx=29+19*actors.length
+ let key=actors.length
+ for(const a of actors)key=Math.imul(key,31)+a.shots+1024*a.deaths+32768*a.kills|0
  if(boardKey!==key||boardName!==names[1]){
  boardName=names[1]
  boardKey=key
- bc.clearRect(0,0,208,68);bc.textAlign='center'
- bc.fillStyle='#0d0816ac';bc.fillRect(0,0,207,67)
+ bc.clearRect(0,0,208,126);bc.textAlign='center'
+ bc.fillStyle='#0d0816ac';bc.fillRect(0,0,207,heightPx)
  bc.fillStyle='#ffcf90';bc.font='15px BoltDigits,Georgia'
  for(let [s,x] of [['K',111],['D',140],['ACC',179]])bc.fillText(s,x,17)
- bc.textAlign='left';bc.fillText('First to 20',9,17)
+ bc.textAlign='left';bc.fillText('First to '+killLimit(mode),9,17)
  let y=38
  for(let a of [...actors].sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths)){
  if(a===me){bc.fillStyle='#eaa95f39';bc.fillRect(0,y-14,207,19)}
@@ -130,7 +157,7 @@ function board(){
  y+=19
  }
  }
- c.drawImage(boardLayer,16-width/2,17-height/2,207,67)
+ c.drawImage(boardLayer,16-width/2,17-height/2,207,124)
 }
 let events=[],frames=[]
 function log(...v){if(!inspecting)return;events.push([+age.toFixed(3),...v]);if(events.length>300)events.shift()}
@@ -138,9 +165,9 @@ function resize(){
  budget=1;elapsedWindow=slow=framesSeen=0
  width=innerWidth;height=innerHeight;ratio=Math.min(devicePixelRatio,1.6,Math.sqrt(2600000/(width*height)))
  boardKey=timerKey=-1
- boardLayer.width=Math.ceil(207*ratio);boardLayer.height=Math.ceil(67*ratio)
+ boardLayer.width=Math.ceil(207*ratio);boardLayer.height=Math.ceil(124*ratio)
  timerLayer.width=Math.ceil(180*ratio);timerLayer.height=Math.ceil(60*ratio)
- bc.scale(boardLayer.width/207,boardLayer.height/67)
+ bc.scale(boardLayer.width/207,boardLayer.height/124)
  tc.scale(timerLayer.width/180,timerLayer.height/60)
  hud.width=width*ratio;hud.height=height*ratio;hud.style.width=width+'px';hud.style.height=height+'px'
  c.setTransform(ratio,0,0,ratio,0,0);gl.setPixelRatio(Math.min(ratio,Math.sqrt(2073600/(width*height)))*quality);gl.setSize(width,height)
@@ -148,13 +175,22 @@ function resize(){
  if(!running)render()
 }
 function spawn(a,first=false){
- let pos=positions[a.i+1],best=-1
- a.oldX=a.oldZ=a.bank=a.tilt=a.squat=a.chain=a.turn=a.impulse=0;a.blind=a.detour=0;a.route=null;if(!first)for(let q of positions){
- let r=V(...q),other=actors.find(b=>b!==a&&!b.dead),score=Math.random()*7
+ let pos=positions[a.i+1],best=-Infinity
+ a.oldX=a.oldZ=a.bank=a.tilt=a.squat=a.chain=a.turn=a.impulse=0;a.blind=a.detour=0;a.route=null
+ a.focus=null;a.retarget=age+.045*(a.i+1)
+ if(!first||bots.length>1&&a.i>0)for(const q of positions){
+ const r=V(...q)
+ let other,len=Infinity
+ for(const b of actors)if(b!==a&&!b.dead&&(!first||b.i<a.i)){
+ const distance=b.p.distanceTo(r)
+ if(distance<len){other=b;len=distance}
+ }
+ let score=Math.random()*7
  if(other){
- let delta=at(other).sub(r.clone().add(V(0,1.2*player,0))),len=delta.length()
- score+=Math.min(28,len)-Math.max(0,len-46)*.65+(wall(r.clone().add(V(0,1.2*player,0)),delta.normalize())>=len-.2?6:0)
- if(len<21)score-=30
+ r.y+=1.2*player
+ const delta=at(other).sub(r)
+ score+=Math.min(28,len)-Math.max(0,len-46)*.65+(wall(r,delta.normalize())>=len-.2?6:0)
+ if(len<21)score-=(21-len)*3
  }
  if(score>best){best=score;pos=q}
  }
@@ -163,19 +199,26 @@ function spawn(a,first=false){
  if(a===me){
  yaw=Math.atan2(a.p.x,a.p.z);pitch=first?.054:0;kick=fire=jump=boost=wind=walk=0;streak=0
  }
- if(a===me){brain.playerSpawn(age);if(!first)brain.hear('spawn',a.p,bots[0],age)}
- else brain.spawn(a,age)
+ if(a!==me)a.brain.spawn(a,age)
+ for(const b of bots)if(b.focus===a||bots.length===1&&a===me){
+ b.brain.playerSpawn(age)
+ if(!first)b.brain.hear('spawn',a.p,b,age)
+ }
  log('spawn',a.i)
 }
 function reset(){
  elapsedWindow=slow=framesSeen=0
  remnant(V(),-5);disturb(V(),V(),-5)
- brain=controller(1,online?0:style,{difficulty,warmup:online,arena:arenas[active],wall,cast:castStone,near,motion,fire:shoot,log})
- names[1]=brain.persona
- const {trim,horns}=bots[0].model
- trim.color.setHex(styles[brain.style][7])
- // Rake the horns without changing their scale or the collision algorithm.
- horns.rotation.x=[0,-.43,-.75,.23,-.25,.48,-.58][brain.style]
+ roster(!online&&mode==='deathmatch'?4:1)
+ for(const b of bots){
+ const style=b.i
+ b.brain=controller(1,style,{difficulty,warmup:online,arena:arenas[active],wall,cast:castStone,near,motion,fire:shoot,log})
+ names[b.i+1]=b.brain.persona
+ const {trim,horns}=b.model
+ trim.color.setHex(styles[style][7])
+ horns.rotation.x=[0,-.43,-.75,.23][style]
+ }
+ boardKey=-1
  resetFX();pending.clear();heads=chain=manual=0;revenge=perfect=false
  lastDust=lastKill=nearAt=zoomAt=-10;awards=[];resetMedals();collection.clear()
  for(const h of aimHistory)h.t=-10
@@ -261,7 +304,7 @@ function finish(){
  if(online&&!duel){reset();veil=1;return}
  if(!online)beginVote()
  done=true
- let other=bots[0].kills
+ let other=topScore()
  let outcome=me.kills===other?'Draw':me.kills>other?'Victory':'Defeat'
  $('outcome').textContent=outcome
  $('score').textContent=me.kills+'   –   '+other
@@ -304,7 +347,7 @@ function shoot(a,p,d){
  trace(from,point,own,skull,a.chain);disturb(from,point,age);wake(from,point,skull,a.chain,own&&perfect);flareAt(from,own?4:9,true);flareAt(point,victim?49:6);wave(point,victim?3.3:.86,victim?0xff6231:0xffbd57)
  if(own){flourish=0;a.cd=.54;kick=1;fire=0;sound('shot');reflection()}
  else{a.cd=.54;incoming(p,d,point,victim)}
- if(own&&!duel)brain.hear('shot',p,bots[0],age)
+ if(!duel)heard('shot',a)
  a.shots++
  if(duel){
  const seq=++shotSeq
@@ -322,9 +365,12 @@ function shoot(a,p,d){
 }
 function kill(a,victim,d,point,played=false,air=false,facts=null){
  const own=a===me
- if(!duel)brain.result(!own,bots[0],age)
+ if(!duel){
+ if(!own)a.brain.result(true,a,age,victim===me)
+ if(victim!==me)victim.brain.result(false,victim,age,own)
+ }
  if(own&&!played)sound(victim.headHit?'head':'hit')
- splatter(at(victim),d,runnels);a.chain=(a.chain||0)+1;victim.dead=own&&!duel?botRespawnDelay:respawnDelay;victim.deaths++;a.kills++
+ splatter(at(victim),d,runnels);a.chain=(a.chain||0)+1;victim.dead=victim!==me&&!duel?botRespawnDelay:respawnDelay;victim.deaths++;a.kills++
  if(own){
  const centre=at(victim)
  release(centre);remnant(centre,age)
@@ -360,7 +406,7 @@ function kill(a,victim,d,point,played=false,air=false,facts=null){
  }else shatter(at(victim),true)
  if(own){log('kill',banner);marks.push({p:point.clone(),age,head});if(marks.length>5)marks.shift();hit=.69;ignite(age);streak++;log('combo',streak)}
  if(victim===me){chain=heads=0;revenge=true;flash=.51;sound('death')}
- if(a.kills>=20&&!duel){
+ if(a.kills>=killLimit(mode)&&!duel){
  victory=1.35;return
  }
 
@@ -371,8 +417,43 @@ function spray(p){
  splash.point.copy(p);splash.point.y=.066
  impact(splash,false);strike(splash.point,true)
 }
+function heard(kind,source){
+ for(const b of bots)if(b!==source&&(bots.length===1||b.focus===source))
+ b.brain.hear(kind,source.p,b,age)
+}
+// Stagger vision checks and favour a sustained lock over twitching between rivals.
+const sightOrigin=V(),sightRay=V()
+function opponent(a){
+ if(bots.length===1)return me
+ if(age<a.retarget&&(!a.focus||!a.focus.dead))return a.focus||me
+ a.retarget=age+.23+Math.random()*.09
+ sightOrigin.copy(a.p);sightOrigin.y+=1.255*player
+ let best=-Infinity,target=null
+ for(const b of actors){
+ if(b===a||b.dead)continue
+ sightRay.copy(b.p).sub(sightOrigin);sightRay.y+=.96*player
+ const range=sightRay.length()
+ sightRay.normalize()
+ const facing=sightRay.dot(a.forward)
+ if(range>58||facing<-.14||castStone(sightOrigin,sightRay,range-.24,true))continue
+ const score=facing*12-range*.48+(b===a.focus?14:0)-(b.safe>age?24:0)
+ if(score>best){best=score;target=b}
+ }
+ if(!target){
+ // With no sighting, avoid biasing every patrol toward the first player.
+ if(a.focus&&!a.focus.dead)target=a.focus
+ else{
+ let count=0
+ for(const b of actors)if(b!==a&&!b.dead&&Math.random()*++count<1)target=b
+ }
+ }
+ if(target!==a.focus){
+ a.focus=target;a.brain.playerSpawn(age);a.lock=0
+ }
+ return target||me
+}
 function bot(a,dt){
- brain.tick(a,me,age,dt)
+ a.brain.tick(a,opponent(a),age,dt)
  if(a.launched){
  spray(a.p);launch(a.p,age);wave(a.p,3,0xff8746,true);flareAt(a.p,12)
  sound('boost',clamp(cam.worldToLocal(a.p.clone()).x/14,-1,1),.44)
@@ -424,8 +505,8 @@ function tick(dt){
  walk+=a.ground?Math.hypot(a.v.x,a.v.z)*dt:0
  if(a.ground&&side*h<-.5&&!lowFX&&age-lastDust>.23){foot(a.p);lastDust=age}
  if(a.jumped){sound('jump');a.jumped=false;jump=0;log('jump')}
- if(a.launched){if(!duel)brain.hear('boost',a.p,bots[0],age);spray(a.p);launch(a.p,age);wave(a.p,3,0xffaa46,true);flareAt(a.p,12);sound('boost');a.launched=false;wind=1;boost=0;log('boost')}
- if(a.landed){spray(a.p);foot(a.p);if(!duel)brain.hear('land',a.p,bots[0],age);land=.22;wave(a.p,1.9,0xd08f56,true);sound('land');a.landed=false}
+ if(a.launched){if(!duel)heard('boost',a);spray(a.p);launch(a.p,age);wave(a.p,3,0xffaa46,true);flareAt(a.p,12);sound('boost');a.launched=false;wind=1;boost=0;log('boost')}
+ if(a.landed){spray(a.p);foot(a.p);if(!duel)heard('land',a);land=.22;wave(a.p,1.9,0xd08f56,true);sound('land');a.landed=false}
  if(fire>0&&a.cd<=0){camera();shoot(me,cam.position.clone(),cam.getWorldDirection(V()));if(done)return}
  }
  jump-=dt;boost-=dt;fire-=dt
@@ -525,7 +606,7 @@ function draw(preview=false){
  c.fillStyle='#ff9057';let w=116*(1-me.dead/respawnDelay);c.fillRect(-w,58,2*w,1)
  }
  else if(me.safe>age){c.fillStyle='#99ffff';c.fillText('◇  '+(me.safe-age).toFixed(1),0,62)}
- if(bots[0].dead&&(!banner||age>=bannerUntil)){c.fillStyle='#ffa18d';c.fillText(names[1]+'   '+(bots[0].dead>.001?bots[0].dead.toFixed(1):'†'),0,-y+75)}
+ if(bots.length===1&&bots[0].dead&&(!banner||age>=bannerUntil)){c.fillStyle='#ffa18d';c.fillText(names[1]+'   '+(bots[0].dead>.001?bots[0].dead.toFixed(1):'†'),0,-y+75)}
  c.restore()
  for(let a of bots)if(!a.dead){
  let q=marker.copy(a.p);q.y+=1.23125;q.applyMatrix4(cam.matrixWorldInverse)
@@ -582,7 +663,7 @@ function draw(preview=false){
  if(victory>0){
  const h=Math.min(1,(1.35-victory)*2.5)*height*.064
  c.fillStyle='#09060d';c.fillRect(0,0,width,h);c.fillRect(0,height-h,width,h)
- if(me.kills===20&&me.deaths===0){
+ if(me.kills===killLimit(mode)&&me.deaths===0){
  c.strokeStyle='#ffd184';c.lineWidth=2;c.strokeRect(0,h,width,height-2*h)
  }
  }
@@ -687,29 +768,35 @@ $('controls').onclick=()=>panel(true)
 $('settings').onclick=()=>panel(false)
 $('back').onclick=()=>{if(!$('sight').hidden)panel(false);else $('options').hidden=true}
 $('res').onchange=()=>{quality=+$('res').value/100;resize()}
-$('home').onclick=()=>{setupPending=true;net.close();online=duel=false;names[1]='Maw';notice='';reset();$('home').hidden=true;$('find').hidden=false;play.textContent='Play bots';$('options').hidden=true;render()}
+$('home').onclick=()=>{setupPending=true;net.close();online=duel=false;names[1]='Maw';notice='';reset();$('home').hidden=true;$('find').hidden=false;play.textContent='Play with bots';$('options').hidden=true;render()}
 function showResults(on){
  $('results').classList.toggle('show',on)
  menu.classList.toggle('away',on)
 }
-try{
- const prefs=JSON.parse(localStorage.getItem('vesper.bot'))
- if(prefs&&styles[prefs.style]&&Number.isInteger(prefs.style))({style}=prefs)
-}catch{}
+import {modeButton} from './modeButton'
+let practiceMode='duel'
 const mapPicker=$('mapPicker')
-for(const [id,map] of arenas.entries())mapPicker.add(new Option(map.name,id))
-mapPicker.onchange=()=>practice=Number(mapPicker.value)
-function paintSetup(){
- $('botName').textContent=styles[style][0]
- $('botName').style.color='#'+styles[style][7].toString(16)
- $('style').textContent=['Pressure and pursuit','Aerial duels','Cover and ambush','High ground','Feints and traps','Reckless flicks','Patient precision'][style]
+function select(button){
+ for(const item of button.parentElement.children)item.setAttribute('aria-pressed',item===button)
 }
-$('prevBot').onclick=()=>{style=(style+styles.length-1)%styles.length;paintSetup()}
-$('nextBot').onclick=()=>{style=(style+1)%styles.length;paintSetup()}
+for(const value of ['duel','deathmatch']){
+ const b=modeButton(value)
+ b.onclick=()=>{practiceMode=value;select(b)}
+ $('modePicker').append(b)
+ $('queues').append(modeButton(value))
+}
+select($('modePicker').firstElementChild)
+for(const [id,map] of arenas.entries()){
+ const button=document.createElement('button'),image=new Image()
+ image.alt='';image.src=window.arenaImages[id]
+ button.append(image,map.name)
+ button.onclick=()=>{practice=id;select(button)}
+ mapPicker.append(button)
+}
+function paintSetup(){select(mapPicker.children[practice])}
 $('cancelBot').onclick=()=>$('setup').hidden=true
 $('fight').onclick=()=>{
- try{localStorage.setItem('vesper.bot',JSON.stringify({style}))}catch{}
- $('setup').hidden=true;setupPending=false;online=false;mode=$('modePicker').value;loadMap(practice);reset();play.click()
+ $('setup').hidden=true;setupPending=false;online=false;mode=practiceMode;loadMap(practice);reset();play.click()
 }
 $('find').onclick=()=>$('search').hidden=false
 $('cancelSearch').onclick=()=>$('search').hidden=true
@@ -788,7 +875,7 @@ async function prepareArena(){
  const intro=!menu.classList.contains('away')
  menu.classList.add('away');$('results').classList.remove('show')
  const transition=intro&&menu.getAnimations().find(a=>a.transitionProperty==='opacity')
- listen(age,me,bots[0])
+ listen(age,me,nearestBot())
  render();draw(true)
  const gpu=gl.getContext(),fence=gpu.fenceSync(gpu.SYNC_GPU_COMMANDS_COMPLETE,0)
  gpu.flush()
@@ -813,7 +900,7 @@ document.addEventListener('pointerlockchange',async()=>{
  const generation=++lockGeneration
  if(document.pointerLockElement===hud){
  const again=done&&validMap(chosen)
- if(done){duel=false;names[1]='Maw';if(again){loadMap(chosen);if(!online)mapPicker.value=practice=chosen}reset()}
+ if(done){duel=false;names[1]='Maw';if(again){loadMap(chosen);if(!online)practice=chosen}reset()}
  await prepareArena()
  if(generation!==lockGeneration||document.pointerLockElement!==hud)return
  if(online&&!duel){
@@ -904,8 +991,8 @@ function loop(now){
  if(inspecting){frames.push(Math.round(dt*1000));if(frames.length>600)frames.shift()}
  while(dt>1e-8&&running){let s=Math.min(dt,1/120);tick(s);dt-=s}
  if(duel&&net.live)net.sync(me,bots[0],yaw,now)
- lowFX=particles(frameTime,bots[0])
- if(running)listen(age,me,bots[0])
+ lowFX=particles(frameTime,nearestBot())
+ if(running)listen(age,me,nearestBot())
  render()
  }
  requestAnimationFrame(loop)
@@ -922,6 +1009,6 @@ primeIcons();reset();resize()
  particles(.001,bots[0]);kick=1;render();kick=0;animate(10);clean();resetFX();render()
  addEventListener('resize',resize);requestAnimationFrame(loop)
 if(location.hash==='#inspect')window.inspectGame={
- state:()=>({mode,searchMode,map:active,chosen,bot:duel?null:brain.info(),styleId,lowFX,bowPose:[...bow.g.position.toArray(),...bow.g.quaternion.toArray()],flourish,airUntil,online,duel,status:net.status,rtt:net.rtt,buffer:net.jitter,coast:net.coast,gaps:net.gaps,received:net.received,id:net.id,age,done,streak,remaining,banner,awards,collection:[...collection],zoom,blood:bloodVertices(),bolts:count(),marks,frames,events,running,yaw,pitch,actors:actors.map(a=>({p:a.p.toArray(),v:a.v.toArray(),ground:a.ground,dead:a.dead,safe:a.safe,shots:a.shots,kills:a.kills,deaths:a.deaths})),calls:gl.info.render.calls}),
+ state:()=>({mode,searchMode,map:active,chosen,bot:duel?null:bots[0].brain.info(),styleId,lowFX,bowPose:[...bow.g.position.toArray(),...bow.g.quaternion.toArray()],flourish,airUntil,online,duel,status:net.status,rtt:net.rtt,buffer:net.jitter,coast:net.coast,gaps:net.gaps,received:net.received,id:net.id,age,done,streak,remaining,banner,awards,collection:[...collection],zoom,blood:bloodVertices(),bolts:count(),marks,frames,events,running,yaw,pitch,actors:actors.map(a=>({p:a.p.toArray(),v:a.v.toArray(),ground:a.ground,dead:a.dead,safe:a.safe,shots:a.shots,kills:a.kills,deaths:a.deaths})),calls:gl.info.render.calls}),
  advance:s=>{for(let i=0;i<s*120&&running;i++)tick(1/120);render()}
 }

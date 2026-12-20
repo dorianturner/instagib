@@ -11,7 +11,7 @@
   &nbsp; · &nbsp; <a href="CREDITS.md">Credits</a>
 </p>
 
-**BOLT** is a first-person instagib duel across four gothic arenas. Bait a shot from behind a pillar, kick off the wall, and catch your rival reloading. The first player to 20 kills wins. Duel lasts up to two minutes and Deathmatch up to ten. If time runs out, the higher score wins.
+**BOLT** is a first-person instagib duel across four gothic arenas. Bait a shot from behind a pillar, kick off the wall, and catch your rival reloading. Duel is first to 10 kills in two minutes. Deathmatch is first to 20 kills in ten minutes. If time runs out, the higher score wins.
 
 <table>
 <tr>
@@ -49,14 +49,14 @@ Vote between the three other arenas on the results screen. The most votes win. A
 
 **Find match** offers Duel, Deathmatch or Any mode. Searching starts a warm-up against adaptive Maw on a uniformly random arena. The first duel uses one of the two warm-up maps, chosen at random if they differ. Bot practice keeps its own map selection. When a human joins, the score resets and a fresh match begins. The queue pairs the oldest compatible players. Two Any mode players get a random mode. Rematches keep the same rules. There are no private rooms.
 
-**Play bots** lets you pick a mode, arena and rival. All seven opponents share one adaptive difficulty with warm-up. After each bot elimination the game adjusts reaction time, tracking, aim error and movement, targeting roughly four bot kills per five player kills. The estimate carries across rematches and resets on reload. Human duels never affect it.
+**Play with bots** lets you choose a mode and an arena by screenshot. Duel pits you against Maw. Deathmatch is a free-for-all against four bots. After each elimination involving you, the game adjusts reaction time, tracking, aim error and movement, targeting roughly four bot kills per five player kills. The estimate carries across rematches and resets on reload. Human duels never affect it.
 
 Hover or focus the medals after a match to see their requirements. Headshot, Crotchshot, Longshot (38 units), Flickshot and Killstreak (every three kills in one life) can stack on a single shot, except for the two mutually exclusive hit zones.
 
 Most rivals circle at mid-range. Use cover to break the orbit, or bait a short push by firing first.
 
 <details>
-<summary><strong>Seven rivals and how to counter them</strong></summary>
+<summary><strong>Four rivals and how to counter them</strong></summary>
 
 | Rival | Watch for | Try this |
 | --- | --- | --- |
@@ -64,9 +64,6 @@ Most rivals circle at mid-range. Use cover to break the orbit, or bait a short p
 | Vesper | Chains boosts above the floor | Wait for the second change of direction. |
 | Wraith | Breaks sight behind cover | Watch the opposite edge of the pillar. |
 | Rook | Climbs to elevated firing angles | Cross beneath the balcony. |
-| Thorn | Feints and peeks twice | Let the first peek go. |
-| Havoc | Attempts quick airborne flicks | Change direction late, then punish the miss. |
-| The Saint | Holds a steady angle | Come back over the wall instead of around it. |
 
 </details>
 

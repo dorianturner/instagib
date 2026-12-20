@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {WebSocket} from 'ws'
+import {killLimit} from '../src/modes.js'
+assert.equal(killLimit('duel'),10)
+assert.equal(killLimit('deathmatch'),20)
 import server from '../api/duel.js'
 import {network} from '../src/network.js'
 import {arenas} from '../src/arenas.js'

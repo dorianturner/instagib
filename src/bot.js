@@ -84,8 +84,8 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  function playerSpawn(t){
  learnFrom('spawnBoost',0);spawnAt=scan=t;last=noise=post=commit=null;seen=false;obs=[];heard=[];contact=-100;until=ready=0;task='search';route=null
  }
- function result(won,a,t){
- if(difficulty){difficulty.record(!won);tune()}
+ function result(won,a,t,againstPlayer=true){
+ if(difficulty){if(againstPlayer)difficulty.record(!won);tune()}
  streak=won?Math.max(1,streak+1):Math.min(-1,streak-1)
  mood=clamp(mood*.55+(won?.52:-.52),-1,1)
  if(!won){
