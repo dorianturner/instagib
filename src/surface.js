@@ -24,8 +24,9 @@ export function indexStone(){
  }
  }
 }
-export function support(p,base,step){
- let y=p.y+step+.002
+export function support(p,base,step,clearance){
+ // Never step onto trim that would put the head inside a solid.
+ let y=Math.min(clearance,p.y+step+.002)
  // A chandelier has a connected load-bearing frame across both rings.
  if(!arenaId.value)for(let z of [-18,18])if(y>=19.08&&p.x*p.x+(p.z-z)**2<=7.1)base=Math.max(base,19.08)
  // Visit each face once for the entire footprint. Most faces can be

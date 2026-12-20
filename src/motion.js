@@ -157,7 +157,13 @@ export function motion(a,wish,jump,boost,dt){
  let pad=inset(b,other,p[other])
  if(p[axis]+r<=b[lo]+pad||p[axis]-r>=b[hi]-pad)continue
  if(b.y1-p.y<.555&&v.y<=0&&a.ground){p.y=b.y1;continue}
- p[axis]=delta>0?b[lo]+pad-r:b[hi]-pad+r
+ // Resolve only faces crossed this tick. An existing overlap must
+ // never push the player across an entire slab. Allow movement out.
+ const low=b[lo]+pad-r,high=b[hi]-pad+r
+ if(before>low&&before<high){
+ if((before-low<high-before)===(delta<0))continue
+ p[axis]=before
+ }else p[axis]=delta>0?low:high
  v[axis]=0;a.blocked=true
  }
  }
@@ -176,7 +182,8 @@ export function motion(a,wish,jump,boost,dt){
  if(p.y>=7.999&&gallery(p,true)>-r)bottom=8
  }
  for(let b of local)if(b.y0>p.y+head-.002&&overlaps(b,p,r))top=Math.min(top,b.y0-head)
- if(v.y<=0)bottom=support(p,bottom,a.ground?.45:0);v.y-=32*dt;p.y+=dt*v.y
+ if(v.y<=0)bottom=support(p,bottom,a.ground?.45:0,top)
+ v.y-=32*dt;p.y+=dt*v.y
  if(p.y>top){p.y=top;v.y=Math.min(0,v.y)}
  a.ground=p.y<=bottom||(ground&&v.y<=0&&p.y-bottom<.34)
  if(a.ground){if(v.y< -8)a.landed=true;p.y=bottom;v.y=0}
