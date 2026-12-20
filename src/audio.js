@@ -106,10 +106,10 @@ const cues={
  Kingslayer:['impactMining',.61],Untouchable:['impactGlass_medium',1.43],
  'Thread the Needle':['metal_click',1.8]
 }
-export function reward(names,summary=false){
+export function reward(names,summary=false,index=0){
  if(!names.length||ac.state!=='running')return
  const n=Math.min(names.length,summary?6:8)
- const time=ac.currentTime+(summary?.045:.085)
+ const time=ac.currentTime+(summary?.045:0)
  function play(key,vol,rate,when){
  if(!buf[key])return
  const source=ac.createBufferSource(),gain=ac.createGain()
@@ -119,10 +119,10 @@ export function reward(names,summary=false){
  source.connect(gain).connect(out);source.start(when);source.stop(when+.2)
  }
  for(let i=0;i<n;i++){
- const at=time+i*.075,pitch=2**(i/12)
+ const at=time+i*.075,pitch=2**(Math.min(6,index+i)/12)
  play('metal_click',summary?.33:.56,pitch,at)
  const [key,rate]=cues[names[i]]||['metal_latch',.92]
- if(!summary)play(key,i?.14:.29,rate*pitch,at)
+ if(!summary)play(key,index?.2:.29,rate*pitch,at)
  }
- if(!summary&&n>1)play('impactGlass_medium',.12,1.48,time+n*.075)
+
 }

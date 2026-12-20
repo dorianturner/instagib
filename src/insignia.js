@@ -1,4 +1,4 @@
-// Draw the enamel and relief once. The HUD only composites cached canvases.
+// Bake the distressed metal relief once. The HUD only composites cached canvases.
 const designs={
  'Headshot':['skull',1,'red'],'Midair':['wing',0,'blue'],'Longshot':['eye',2,'blue'],
  'Crotch Shot':['crack',0,'red'],'Dogfight':['bows',2,'red'],'Grounded':['broken',0,'blue'],
@@ -22,15 +22,15 @@ function forge([type,tier,hue]){
  canvas.width=canvas.height=192
  const c=canvas.getContext('2d')
  c.scale(1.5,1.5);c.translate(64,64)
- const tau=Math.PI*2,ink='#150d12',cream='#ffffdf'
- const enamel={blue:'#2667a3',red:'#b11428',green:'#008673'}[hue]
+ const tau=Math.PI*2,ink='#070609',cream='#f0daa7'
+ const enamel={blue:'#23313b',red:'#511015',green:'#20332f'}[hue]
  function bevel(colors,x=0){
  const g=c.createLinearGradient(-16,-42,18+x,41)
  colors.forEach((s,i)=>g.addColorStop(i/(colors.length-1),s))
  return g
  }
  const rim=bevel(metal[tier]),gold=bevel(metal[2]),silver=bevel(metal[1]),ivory=bevel(['#ffffea','#ffebbb','#b38556','#ffeac0'])
- function shape(d,f=rim,stroke=ink,w=2){
+ function shape(d,f=rim,stroke=ink,w=1.2){
  const p=new Path2D(d)
  if(f){c.fillStyle=f;c.fill(p,'evenodd')}
  if(stroke){c.strokeStyle=stroke;c.lineWidth=w;c.stroke(p)}
@@ -45,26 +45,35 @@ function forge([type,tier,hue]){
  function mirror(draw){
  c.save();draw();c.scale(-1,1);draw();c.restore()
  }
- c.lineJoin='round';c.lineCap='round'
- c.shadowColor='#090308d9';c.shadowBlur=7;c.shadowOffsetY=4
- disk(0,0,47,ink);c.shadowBlur=c.shadowOffsetY=0
- // Spear points, sculpted rim, inset enamel and gold rivets.
- radial(tier===3?12:8,j=>{
- const h=j%2?49:56+tier
- shape('M-12 -39 L0 -'+h+' L12 -39Z',rim)
- shape('M0 -'+(h-3)+' L0 -40 L8 -40Z','#3f17078c',null)
+ c.lineJoin='miter';c.miterLimit=3;c.lineCap='butt'
+ // A blackened reliquary, studded collar and hooked iron finials.
+ c.shadowColor='#000';c.shadowBlur=6;c.shadowOffsetY=3
+ disk(0,0,44,ink);c.shadowBlur=c.shadowOffsetY=0
+ const iron=bevel(['#dbc496','#51443a','#251d1b','#86715c','#181416'])
+ const mount=tier>1?gold:iron
+ radial(4,()=>{
+ shape('M-12 -38L-19 -53L-7 -46L0 -63L7 -46L19 -53L12 -38Z',iron)
+ shape('M0 -60L4 -44L0 -34L-4 -44Z',mount)
+ shape('M0 -57V-40',null,cream,.8)
  })
- disk(0,0,46,rim,ink,2)
- disk(0,0,42,ink,cream,.8);disk(0,0,40,rim)
+ radial(8,()=>{
+ c.rotate(tau/16)
+ mirror(()=>{
+ shape('M0 -40Q-4 -53 -14 -54L-10 -49L-9 -51L-4 -45L-4 -38Z',mount)
+ })
+ })
+ disk(0,0,45,iron,ink,1)
+ disk(0,0,42,ink,mount,1.2)
+ disk(0,0,38,ink,iron,2)
  const glass=c.createRadialGradient(-6,-18,1,0,0,42)
- glass.addColorStop(0,enamel);glass.addColorStop(.78,'#190e1c');glass.addColorStop(1,ink)
- disk(0,0,37,glass,ink,2)
- radial(32,j=>{
- shape('M0 -36 L2 -18 L-1 -12Z',j%2?'#ffd8a217':'#0002',null)
- if(j%2===0)disk(0,-43.4,1.35,cream,ink,.7)
+ glass.addColorStop(0,enamel);glass.addColorStop(.84,'#0b090b');glass.addColorStop(1,ink)
+ disk(0,0,36,glass,ink)
+ radial(64,j=>{
+ shape('M0 -44L1 -40',null,j%4?'#aa917b':'#120f0d',.85)
+ if(j%8===0)disk(0,-40,1.7,mount,ink,.6)
+ if(j%2===0)shape('M0 -36L1 -16',null,'#f0d38b20',.7)
  })
- radial(4,()=>shape('M0 -54 L5 -46 L0 -41 L-5 -46Z',enamel,cream,.9))
- const face=tier>=2?gold:silver
+ c.save()
  function sword(angle){
  c.save();c.rotate(angle)
  shape('M-3 33V19H-11L-12 13H-4V-20L0 -36L4 -20V13H12L11 19H3V33Z',silver)
@@ -77,13 +86,16 @@ function forge([type,tier,hue]){
  shape('M-5 14L-22 5L-8 8L-32 -11L-12 -3L-30 -21L-4 -9Z','#69462e',null)
  }
  function skull(){
- shape('M-12 28L-14 16L-22 11L-20 3C-36 -40 36 -40 20 3L22 11L14 16L12 28Z',ivory)
+ shape('M-12 30L-16 17L-15 12L-24 7L-20 0C-32 -43 29 -44 21 -4L24 6L14 12L13 22L8 31Z',ivory)
  mirror(()=>{
- shape('M-19 -7L-3 -2Q-3 10 -15 6Z',ink,null)
- shape('M-8 18V27 M-3 19V28',null,ink,2)
- shape('M-20 -11Q-18 -24 -4 -23',null,cream,2)
+ shape('M-20 -8L-14 -12L-3 -7L-5 3L-15 5L-20 0Z',ink,null)
+ shape('M-20 3L-10 8L-15 14L-10 19L-13 25Z','#352316',null)
+ shape('M-18 -14L-8 -26L-15 -12L-2 -7Z',cream,null)
+ shape('M-20 -13L-17 -22L-11 -23M-7 10L-11 19M-15 15L-7 24',null,'#69422b',1)
+ for(let j=0;j<4;j++)shape('M-'+(1+j*3)+' 16l1 12',null,ink,1.3)
  })
- shape('M0 4L-4 13H4Z',ink,null)
+ shape('M0 -2L-6 13L0 10L4 14Z M-11 19L0 17L11 19L0 21Z',ink,null)
+ shape('M-3 -31L-9 -22L-4 -23L-6 -12',null,ink,1.4)
  }
  switch(type){
  case 'horn':case 'skull':
@@ -168,7 +180,35 @@ function forge([type,tier,hue]){
  shape('M-5 -6Q-29 19 -4 22Q-14 15 -5 -6Z',cream,null);break
  case 'cross':sword(Math.PI);disk(0,-16,5,enamel);break
  }
+ c.restore()
  if(tier===3)radial(4,()=>shape('M0 -63L3 -50L0 -42L-3 -50Z',gold))
+ // Bake directional highlights from the relief before the first match.
+ let seed=type.charCodeAt(0)+tier*241
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ c.globalCompositeOperation='source-atop'
+ for(let j=0;j<170;j++){
+ c.save();c.translate(rand()*106-53,rand()*106-53);c.rotate(rand()*3)
+ c.fillStyle=j%4?'#150d0977':'#f6dbad88'
+ c.fillRect(0,0,.21+rand()*.72,rand()*13)
+ c.restore()
+ }
+ const px=c.getImageData(0,0,192,192),data=px.data,relief=new Uint8Array(192*192)
+ for(let j=0;j<relief.length;j++)relief[j]=(data[j*4]+data[j*4+1])>>1
+ for(let j=193;j<relief.length-193;j++){
+ const i=j*4
+ if(!data[i+3])continue
+ const x=j%192-96,y=(j/192|0)-96
+ const light=(relief[j+193]-relief[j-193])*.53
+ const pit=rand()<.044?.21:1
+ const grit=(.84+rand()*.34+.074*Math.sin(x*.45+y*.37))*pit
+ const tone=relief[j],rust=tier>=2?.46:.24
+ const stain=data[i]>data[i+1]*1.7
+ for(let k=0;k<3;k++){
+ const metal=tone*(1.1-k*rust*.44)
+ data[i+k]=((stain?data[i+k]*.62:metal)*grit+light)*(x*x+y*y>3100?.86:1)
+ }
+ }
+ c.putImageData(px,0,0)
  return canvas
 }
 export function icon(name){
@@ -177,42 +217,47 @@ export function icon(name){
 }
 export function primeIcons(){for(const name of Object.keys(designs))icon(name)}
 
-export function paintMedals(c,list,elapsed,width,height){
- if(!list.length||elapsed<0)return
- const size=Math.min(96,height*.109,width/(list.length+.9))
- const gap=size*.89,center=Math.floor(list.length/2)
- const origin=(center-(list.length-1)/2)*gap
- c.save()
- c.translate(0,-height*.27)
- c.globalAlpha=Math.min(1,Math.max(0,(1.56-elapsed)*4))
- for(let i=list.length-1;i>=0;i--){
- const t=elapsed-.075*i
- if(t<0)continue
- const slot=i%2?-(i+1)/2:i/2
- const s=size*(i?.83:1.08)*(1+Math.exp(-t*16)*.35*Math.cos(34*t))
- c.save()
- c.translate(origin+gap*slot,-s*.26*Math.exp(-t*22))
- c.rotate(Math.exp(-t*19)*(slot<0?-.45:.45))
- c.scale(1-.7*Math.exp(-t*25),1)
- c.drawImage(icon(list[i]),-s/2,-s/2,s,s)
- if(t<.36){
- const f=t/.36
- c.globalAlpha*=1-f
- c.fillStyle='#ffe7a1'
- for(let k=0;k<8;k++){
- const a=k*Math.PI/4+.2
- c.fillRect(Math.cos(a)*s*(.42+.28*f),Math.sin(a)*s*(.42+.28*f),2,2)
+// A single arrival lane. Each medal gets a solo beat at the centre
+// before it moves left and gives the next one the spotlight.
+const queue=[],visible=[]
+let next=0
+export function resetMedals(){queue.length=visible.length=0;next=0}
+export function enqueue(names,now){
+ if(!queue.length)next=Math.max(next,now+.085)
+ names.forEach((name,index)=>queue.push({name,index}))
+}
+export function paintMedals(c,now,width,height,announce){
+ if(queue.length&&now>=next){
+ const item=queue.shift()
+ item.at=now;visible.unshift(item)
+ announce(item.name,item.index)
+ next=now+.44
  }
- c.translate((f*2-1)*s*.38,-s*.26)
- c.scale(1-f,1-f)
- c.beginPath();c.moveTo(0,-11);c.lineTo(2,-2);c.lineTo(11,0);c.lineTo(2,2);c.lineTo(0,11);c.lineTo(-2,2);c.lineTo(-11,0);c.lineTo(-2,-2);c.fill()
+ while(visible.length&&now-visible.at(-1).at>1.55)visible.pop()
+ if(!visible.length)return
+ const size=Math.min(99,height*.105,width*.084)
+ const y=-height/2+Math.max(60,height*.082)+size*.5
+ const progress=Math.min(1,(now-visible[0].at)/.28)
+ const slide=(1-progress)**3
+ c.save();c.imageSmoothingQuality="high";c.translate(0,y)
+ for(let i=visible.length-1;i>=0;i--){
+ const {name,at}=visible[i],t=now-at
+ const offset=i-slide
+ const f=Math.min(1,Math.max(0,offset))
+ const s=size*(1-.25*f)
+ c.save()
+ c.translate(-offset*size*.92,0)
+ c.globalAlpha=Math.min(1,t*10,(1.55-t)*3.2)*(1-.2*i)
+ c.rotate(.18*slide)
+ c.drawImage(icon(name),-s/2,-s/2,s,s)
+ if(!i){
+ c.globalAlpha*=1-slide
+ c.font=Math.max(15,Math.min(21,size*.25))+'px BoltDigits,Georgia'
+ c.lineWidth=3;c.strokeStyle='#090508';c.fillStyle='#e6ceaa'
+ c.strokeText(name,0,size*.5+15);c.fillText(name,0,size*.5+15)
  }
  c.restore()
  }
- c.fillStyle='#ffedc7';c.shadowBlur=4;c.shadowColor='#080209'
- c.font=Math.max(15,Math.min(22,size*.28))+'px BoltDigits,Georgia'
- c.lineWidth=3;c.strokeStyle='#13070cc9'
- c.strokeText(list[0],origin,size*.52+15);c.fillText(list[0],origin,size*.52+15)
  c.restore()
 }
 export function recap(counts,container){
@@ -222,7 +267,7 @@ export function recap(counts,container){
  const item=document.createElement('span'),art=document.createElement('canvas')
  item.style.setProperty('--delay',Math.min(i++*58,650)+'ms')
  item.title=name+' × '+total;item.setAttribute('aria-label',item.title)
- art.width=art.height=128;art.getContext('2d').drawImage(icon(name),0,0,128,128)
+ art.width=art.height=128;const ctx=art.getContext("2d");ctx.imageSmoothingQuality="high";ctx.drawImage(icon(name),0,0,128,128)
  const n=document.createElement('b');n.textContent=total
  item.append(art,n);container.append(item)
  }

@@ -1,7 +1,7 @@
 import {particles,resetFX,wake,foot,impact,burst,runnels} from './effects'
 import {bloody} from './impacts'
 import {medals} from './medals'
-import {paintMedals,primeIcons,recap} from './insignia'
+import {enqueue,resetMedals,paintMedals,primeIcons,recap} from './insignia'
 import {reward} from './audio'
 const collection=new Map()
 let awards=[]
@@ -130,7 +130,7 @@ function reset(){
  // Rake the horns without changing their scale or the collision algorithm.
  horns.rotation.x=[0,-.43,-.75,.23,-.25,.48,-.58][brain.style]
  resetFX();pending.clear();heads=chain=manual=0;revenge=perfect=false
- lastDust=lastKill=nearAt=zoomAt=-10;awards=[];collection.clear()
+ lastDust=lastKill=nearAt=zoomAt=-10;awards=[];resetMedals();collection.clear()
  for(const h of aimHistory)h.t=-10
  flourish=airUntil=airShot=0;closeChat();feed.replaceChildren()
  spawnPending=false
@@ -284,8 +284,8 @@ function kill(a,victim,d,point,played=false,air=false,facts=null){
  head=victim.headHit;heads=head?heads+1:0;chain++
  awards=medals({...info,head,heads,low:victim.lowHit,chain,streak:streak+1})
  for(const name of awards)collection.set(name,(collection.get(name)||0)+1)
- reward(awards)
- banner=awards[0]||'';bannerUntil=age+1.56
+ enqueue(awards,age)
+ banner=awards[0]||'';bannerUntil=age+1.65+.44*(awards.length-1)
  revenge=false
  const ground=burst(centre,d,head,victim.lowHit,info.fast)
  explode(centre,victim.model.g.rotation.y,d,ground,info.fast,lowFX,head)
@@ -422,6 +422,7 @@ function render(){
  gl.clearDepth();gl.render(hand,eye)}
  draw()
 }
+function announceMedal(name,index){reward([name],false,index);log('medal',name)}
 function draw(){
  c.clearRect(0,0,width,height)
  if(!running){if(done){c.fillStyle="#0a040d85";c.fillRect(0,0,width,height)}return}
@@ -448,7 +449,7 @@ function draw(){
  c.font='30px BoltDigits,Georgia';c.fillStyle='#ffdd97';c.fillText(me.kills,-55,-y+45)
  c.fillStyle='#fff0c9';c.font='24px BoltDigits,Georgia';let secs=Math.ceil(remaining)
  c.fillText(Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'),0,-y+43)
- if(awards.length&&age<bannerUntil&&!me.dead)paintMedals(c,awards,age-lastKill,width,height)
+ paintMedals(c,age,width,height,announceMedal)
  c.save();c.font='18px BoltDigits,Georgia'
  if(me.dead&&!victory){
  let u=clamp((respawnDelay-me.dead)*2.4,0,1)
@@ -458,7 +459,7 @@ function draw(){
  c.fillStyle='#ff9057';let w=116*(1-me.dead/respawnDelay);c.fillRect(-w,58,2*w,1)
  }
  else if(me.safe>age){c.fillStyle='#99ffff';c.fillText('◇  '+(me.safe-age).toFixed(1),0,62)}
- if(bots[0].dead&&(!banner||age>=bannerUntil||height>630)){c.fillStyle='#ffa18d';c.fillText(names[1]+'   '+(bots[0].dead>.001?bots[0].dead.toFixed(1):'†'),0,-y+75)}
+ if(bots[0].dead&&(!banner||age>=bannerUntil)){c.fillStyle='#ffa18d';c.fillText(names[1]+'   '+(bots[0].dead>.001?bots[0].dead.toFixed(1):'†'),0,-y+75)}
  c.restore()
  c.fillStyle='#ff8491';c.font='30px BoltDigits,Georgia';c.fillText(bots[0].kills,55,-y+45)
  for(let a of bots)if(!a.dead){

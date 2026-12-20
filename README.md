@@ -32,7 +32,7 @@
 
 Air steering responds immediately. Full reversals take about 0.35 seconds in the air and 0.23 seconds on the ground. Steer across your momentum to bend a jump, or release movement to brake. A rocket jump gives you partial steering for the first 115 ms.
 
-Press **F** to cycle through seven crossbow flourishes. A shot cancels the animation. Medals stack above the reticle without interrupting play. An airborne headshot against a flying opponent earns Headshot, Dogfight and Midair. The results screen shows your collection and counts for that match. **Kingslayer** breaks a streak of five or more.
+Press **F** to cycle through seven crossbow flourishes. A shot cancels the animation. Medals arrive one at a time below the clock and scroll left. Each has its own sound cue. An airborne headshot against a flying opponent earns Headshot, Dogfight and Midair. The results screen shows your collection and counts for that match. **Kingslayer** breaks a streak of five or more.
 
 Music continues through menus and rematches. If autoplay is blocked, click or press a key to start it.
 
