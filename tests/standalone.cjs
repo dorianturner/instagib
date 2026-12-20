@@ -13,7 +13,7 @@ async function main(){
   await page.click('#start')
   await page.click('#fight')
   const results=[]
-  for(let map=0;map<3;map++){
+  for(let map=0;map<4;map++){
    if(map){
     await page.evaluate(()=>inspectGame.advance(123))
     await page.locator('#ballot button').nth(map).click()

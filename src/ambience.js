@@ -25,7 +25,7 @@ export function atmosphere(flames){
  for(let i=0;i<(s<.4?9:27);i++)add(x,y,z,1,s)
  for(let i=0;i<(s<.4?4:17);i++)add(x,y,z,2,s)
  }
- for(let f of flames){let p=f.position;fire(p.x,p.y-.25,p.z,1)}
+ for(let f of flames){let p=f.position;fire(p.x,p.y-.25,p.z,f.size||1)}
  if(!arenaId.value)for(let k of [-1,1]){
  for(let j of [-1,1]){
  fire(k*11,6.5,j*26,1.35)
@@ -244,6 +244,10 @@ function shafts(){
  starts.push(...a);ends.push(...b);props.push(w,opacity,hue)
  }
  for(let s of [-1,1]){
+ if(arenaId.value===3){
+ for(let i=-2;i<=2;i++)shaft([s*15+i*1.7,31,s*16],[s*10+i,0,-s*7],2.1,.12,0)
+ continue
+ }
  if(arenaId.value===2){
  for(let i=-2;i<=2;i++)shaft([s*17+i,24,s*24],[s*13+i,0,s*2],2.8,.19,0)
  continue

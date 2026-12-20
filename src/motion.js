@@ -1,3 +1,4 @@
+import {arenas} from './arenas'
 import {steer} from './steer'
 import {Box3,Matrix4,Ray} from 'three'
 import {support,castStone} from './surface'
@@ -45,6 +46,21 @@ export function wall(p,d){
  if(arenaId.value===1){
  const a=d.x*d.x+d.z*d.z,b=p.x*d.x+p.z*d.z
  if(a>.0001)t=Math.min(t,(Math.sqrt(Math.max(0,b*b+a*(29*29-p.x*p.x-p.z*p.z)))-b)/a)
+ }
+ if(arenaId.value===3){
+ // Exit the union of the two rotundas. Rays may cross the waist.
+ const a=d.x*d.x+d.z*d.z
+ if(a>.0001){
+ let far=0
+ for(let i=0;i<2;i++){
+ const x=p.x-(i?1:-1)*(p.x<0?-15:15),b=x*d.x+p.z*d.z
+ const disc=b*b+a*(400-x*x-p.z*p.z)
+ if(disc<0)continue
+ const root=Math.sqrt(disc)
+ if((-b-root)/a<=far+.0001)far=Math.max(far,(root-b)/a)
+ }
+ t=Math.min(t,far)
+ }
  }
  for(let b of blocks){
  let ax=(b.x0-p.x)/(d.x||1e-12),bx=(b.x1-p.x)/(d.x||1e-12)
@@ -201,14 +217,16 @@ export function motion(a,wish,jump,boost,dt){
  }
  }
  p.x=clamp(p.x,-35.72,35.72);p.z=clamp(p.z,-30.72,30.72)
- if(arenaId.value===1){
- const radius=Math.hypot(p.x,p.z)
- if(radius>28.7){
- const x=p.x/radius,z=p.z/radius,out=Math.max(0,v.x*x+v.z*z)
- p.x=x*28.7;p.z=z*28.7;v.x-=out*x;v.z-=out*z;a.blocked=true
+ if(arenaId.value===1||arenaId.value===3){
+ const center=arenaId.value===1?0:p.x<0?-15:15
+ const limit=center?19.68:28.7
+ const radius=Math.hypot(p.x-center,p.z)
+ if(radius>limit){
+ const x=(p.x-center)/radius,z=p.z/radius,out=Math.max(0,v.x*x+v.z*z)
+ p.x=center+x*limit;p.z=z*limit;v.x-=out*x;v.z-=out*z;a.blocked=true
  }
  }
- let bottom=floor(p,r-.0001,local),top=25.42
+ let bottom=floor(p,r-.0001,local),top=(arenas[arenaId.value].ceiling??27)-1.58
  if(arenaId.value===1&&gallery(p,false)>-r){
  if(p.y+head<=3.921)top=3.92-head
  if(p.y>=4.999)bottom=Math.max(bottom,5)

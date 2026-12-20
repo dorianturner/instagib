@@ -11,7 +11,7 @@
   &nbsp; · &nbsp; <a href="CREDITS.md">Credits</a>
 </p>
 
-**BOLT** is a first-person instagib duel across three gothic arenas. Bait a shot from behind a pillar, kick off the wall, and catch your rival reloading. The first player to 20 kills wins. If the two-minute clock runs out, the higher score wins.
+**BOLT** is a first-person instagib duel across four gothic arenas. Bait a shot from behind a pillar, kick off the wall, and catch your rival reloading. The first player to 20 kills wins. If the two-minute clock runs out, the higher score wins.
 
 <table>
 <tr>
@@ -40,12 +40,12 @@ Streak effects, medals and flourishes are cosmetic. They change neither fire rat
 
 ### Arenas
 
-| Cathedral | The Bellfoundry | Mourning Court |
-| --- | --- | --- |
-| ![The nave](docs/cathedral.jpg) | ![Bronze bell and galleries](docs/bellfoundry.jpg) | ![Moonlit court](docs/mourning.jpg) |
-| Launch above the nave for long shots. | Circle the bell or cut under a crescent gallery. | Take the centre arch or flank through either side passage. |
+| Cathedral | The Bellfoundry | Mourning Court | Twin Saints |
+| --- | --- | --- | --- |
+| ![The nave](docs/cathedral.jpg) | ![Bronze bell and galleries](docs/bellfoundry.jpg) | ![Moonlit court](docs/mourning.jpg) | ![The twin chapels](docs/saints.jpg) |
+| Launch above the nave for long shots. | Circle the bell or cut under a crescent gallery. | Take the centre arch or flank through either side passage. | Orbit a saint, then cut between the candles to switch chapels. |
 
-Vote on the results screen. The most votes win. A split picks randomly between the tied maps. Online voting lasts up to 16 seconds. Once both players vote, the remaining time drops to three seconds or less. You can change your vote until the countdown ends. With no votes, all three maps are eligible. Both players choose **Play next** to continue together. In practice your choice decides immediately.
+Vote between the three other arenas on the results screen. The most votes win. A split picks randomly between the tied maps. Online voting lasts up to 16 seconds. Once both players vote, the remaining time drops to three seconds or less. You can change your vote until the countdown ends. With no votes, all three alternatives are eligible. Both players choose **Play next** to continue together. In practice your choice decides immediately.
 
 **Find match** starts a warm-up against adaptive Maw on a uniformly random arena. The first duel uses one of the two warm-up maps, chosen at random if they differ. Bot practice keeps its own map selection. When a human joins, the score resets and a fresh two-minute duel begins. The public queue pairs whoever is waiting. There are no private rooms.
 

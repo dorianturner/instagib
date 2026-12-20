@@ -213,6 +213,10 @@ function finish(map){
  float forge=exp(-.34*abs(29.-r))*(.7+.3*sin(clock*5.+p.y));
  float heat=1./(1.+abs(r-6.)*1.2+wp.y*.7)+.42/(1.+abs(r-17.)*2.);
  outgoingLight=outgoingLight*vec3(1.17,.72,.59)+vec3(1.,.235,.035)*(.19*forge+.28*heat)*(diffuseColor.r+.24);
+ }else if(arenaId>2.5){
+ float fall=length(p.xz-vec2(15.,3.));
+ outgoingLight*=vec3(.89,.82,.88)*(.72+.31*smoothstep(2.,30.,p.y));
+ outgoingLight+=vec3(.31,.127,.025)/(1.+abs(fall-7.)+p.y*.67);
  }else if(arenaId>1.5){
  float pond=1./(1.+abs(length(wp.xz-sign(wp.x)*vec2(16.,6.))-4.)+.32*p.y);
  outgoingLight=outgoingLight*vec3(.73,1.13,1.06)+vec3(.006,.13,.126)*pond;
@@ -415,7 +419,8 @@ function pier(x,z,h){
 }
 export function court(){
  arch=group();flames.length=0
- if(arenaId.value){
+ if(arenaId.value===3)twinSaints()
+ else if(arenaId.value){
  stone(slate,0,-.55,0,74,1.1,64)
  solid(0,0,74,64,28,27,dark,false)
  if(arenaId.value===1)bellfoundry()
@@ -501,7 +506,7 @@ export function court(){
  mesh(lights,new T.PlaneGeometry(12,12),lamp,x,.021,z).rotation.x=-pi/2
  }
  batch(lights);let reflection=new T.MeshBasicMaterial({map:stained.map,transparent:true,opacity:.065,blending:T.AdditiveBlending,depthWrite:false})
- for(let k of [-1,1]){let m=mesh(scene,new T.CircleGeometry(7,48),reflection,0,.018,k*20);m.rotation.x=-pi/2;m.scale.y=1.54}
+ if(arenaId.value!==3)for(let k of [-1,1]){let m=mesh(scene,new T.CircleGeometry(7,48),reflection,0,.018,k*20);m.rotation.x=-pi/2;m.scale.y=1.54}
  // Contact shadows and gilded bosses on the altar fronts.
  let soft=texture(128,(c,n)=>{
  let g=c.createRadialGradient(64,64,0,64,64,64)
@@ -555,14 +560,14 @@ function cable(a,b,r,c){
  const d=b.clone().sub(a),m=tube(arch,c,0,0,0,r,d.length())
  m.position.copy(a).lerp(b,.5);m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize())
 }
-function curved(inner,outer,lo,hi,start,end,c){
+function curved(inner,outer,lo,hi,start,end,c,x=0){
  const path=new T.Shape()
  path.absarc(0,0,outer,start,end,false)
  path.absarc(0,0,inner,end,start,true);path.closePath()
  const geo=new T.ExtrudeGeometry(path,{depth:hi-lo,curveSegments:48,bevelEnabled:false})
  const uv=geo.attributes.uv
  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/6,uv.getY(i)/6)
- mesh(arch,geo,c,0,lo,0).rotation.x=-pi/2
+ mesh(arch,geo,c,x,lo,0).rotation.x=-pi/2
 }
 function bellfoundry(){
  scene.fog=new T.FogExp2(0x582c35,.021)
@@ -761,5 +766,123 @@ function mourning(){
  if(s===1)vault(0,14,j*14,16,10)
  }
  pier(s*16,0,15)
+ }
+}
+
+// The two chapels meet at an open waist. Their saints face each other.
+function twinSaints(){
+ scene.fog=new T.FogExp2(0x354362,.016)
+ scene.add(new T.HemisphereLight(0xc5d9ff,0x9a5861,1.48))
+ const key=new T.DirectionalLight(0xffdda9,2.04)
+ key.position.set(-6,22,-23);scene.add(key)
+ stone(slate,0,-.55,0,74,1.1,48)
+ solid(0,0,74,48,47,46,dark,false)
+ // Reuse the court's mipmapped grunge. No per-frame texture work.
+ const mineral=color=>{
+ const material=new T.MeshLambertMaterial({color})
+ material.onBeforeCompile=shader=>{
+ shader.uniforms.patina={value:muck}
+ shader.vertexShader='varying vec3 chip;varying float occlusion;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nchip=position;occlusion=clamp(uv.x,.03,1.);')
+ shader.fragmentShader='uniform sampler2D patina;varying vec3 chip;varying float occlusion;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ vec2 uvStone=vec2(chip.x+chip.z,chip.y)*.091;
+ vec3 stain=texture2D(patina,abs(fract(uvStone)*2.-1.)).rgb;
+ float pits=texture2D(patina,abs(fract(uvStone*vec2(2.1,.64))*2.-1.)).g;
+ diffuseColor.rgb*=clamp((stain.r+pits-.45)*1.6,.16,1.47)*(.09+occlusion)*mix(vec3(.53,.38,.32),vec3(1.),smoothstep(.3,.6,stain.g));`)
+ }
+ return material
+ }
+ const gold=mineral(0xb08046),ivory=0x968064
+ function drum(x,z,r,lo,hi,c){
+ mesh(arch,new T.CylinderGeometry(r,r,hi-lo,64),c,x,(hi+lo)/2,z)
+ }
+ function contact(x,z,r,y0,y1){
+ blocks.push({x0:x-r,x1:x+r,z0:z-r,z1:z+r,radius:r,y0,y1})
+ }
+ for(let s of [-1,1]){
+ const x=15*s,z=3*s,start=s>0?0:pi,span=Math.acos(-.75)
+ curved(20,21,0,46,start-span,start+span,wall,x)
+ for(let y of [1,2,19,36,44])curved(19.78,20.06,y,y+.36,start-span,start+span,trim,x)
+ for(let j=-4;j<=4;j++){
+ const a=start+span*j/4.5,u=cos(a),v=sin(a),ang=-pi/2-a
+ if(j%2===0)rose(x+18.86*u,27,18.86*v,5.1,ang)
+ else windowPane(x+19.35*u,14,19.35*v,2.8,ang)
+ const b=a+span/9,dx=cos(b),dz=sin(b)
+ vault(x+19.5*u,1,19.5*v,4.45,11.5,ang)
+ tube(arch,trim,x+20*dx,18,20*dz,.32,36)
+ const arc=new T.QuadraticBezierCurve3(V(x+19.95*dx,35,19.95*dz),V(x+19*dx,46,19*dz),V(x,45.8,0))
+ mesh(arch,new T.TubeGeometry(arc,20,.18,8),trim)
+ }
+ for(let r of [3,6,11])ring(arch,gold,x,45.75,0,r,.12,true,true)
+ for(let r of [7.4,7.65,11.9,12.5])ring(arch,brass,x,.015,z,r,.035,true,true)
+ contact(x,z,7,0,3)
+ drum(x,z,7,0,3,dark)
+ for(let y of [.27,2.52,2.87])ring(arch,gold,x,y,z,6.98,.09,true,true)
+ const g=group(arch),robe=mineral(s>0?0x82796a:0x414048),light=s>0?0xe39241:0x8aa8ad
+ g.position.set(x,0,z);g.rotation.y=-s*1.78
+ // Fold a succession of radial sections into a shroud. The upper sections
+ // retreat behind the lip of the hood, forming a recessed, unlit cavity.
+ function drape(rows,material,hood=false){
+ const geo=new T.LatheGeometry(rows.map(([r,y])=>new T.Vector2(r,y)),128)
+ const p=geo.attributes.position,uv=geo.attributes.uv
+ for(let i=0;i<p.count;i++){
+ const [r,y,sag=0,opening=0,forward=0]=rows[i%rows.length]
+ const a=TAU*Math.floor(i/rows.length)/128,u=sin(a),v=cos(a)
+ const phase=18*a+.48*sin(7*a+y*.39)+1.32*sin(4*a+.18*y)
+ const crease=.075*cos(phase)+.042*cos(31*a+.2*y)+.075*sin(8*a-y*.2)
+ const lip=opening*Math.exp(-u*u*4.5)*Math.max(0,v)
+ const k=r*(1+crease*(hood?.58:1))
+ p.setXYZ(i,k*u*(hood?.89:1),y-sag*(v*v+.11*sin(7*a)),k*v+forward-lip)
+ uv.setXY(i,.55+.28*crease*10-.39*lip,.5)
+ }
+ geo.computeVertexNormals()
+ mesh(g,geo,material)
+ }
+ drape([[4.73,2.95],[4.69,3.25,.22],[4.21,5,.6],[3.95,7,.85],[3.31,10,1.2],[3,12],[3.42,14],[0,15]],robe)
+ drape([[4.04,10,2.55],[4.08,10.25,2.62],[4.14,12,2.52],[4.23,13.6,2.12],[4.01,14.5,1.24],[3.7,15.05,.72],[2.32,15.68],[0,16]],robe)
+ drape([[3.6,14.8,1.7],[3.56,15,1.68],[2.85,15.65,1.37,.42],[2.5,16.1,.83,1.7],[2.28,16.9,.47,2.5],[2.14,18,.18,2.45],[1.97,18.75,0,2.1,.24],[1.78,19.07,-.12,1.55,.51],[1.67,19.22,-.25,0,.7],[1.52,19.58,-.14,0,.6],[1.14,20,0,0,.31],[.6,20.26],[0,20.46]],robe,true)
+ const hollow=mat(0x050406,false)
+ mesh(g,new T.CylinderGeometry(.79,1.05,3.92,20),hollow,0,17,.39)
+ contact(x,z,4.65,3,6);contact(x,z,4.12,6,14.8);contact(x,z,2.22,14.8,20.4)
+ // A corroded iron monstrance with a broken pattern of hammered rays.
+ for(const r of [3.78,4.26])ring(g,brass,0,17.12,-1.52,r,.12,false,true)
+ ring(g,light,0,17.12,-1.52,3.94,.034,false)
+ for(let i=0;i<64;i++){
+ const a=TAU*i/64,h=(i%8===0?3.55:i%2?.66:1.66)*(.73+.4*rnd())
+ mesh(g,new T.ConeGeometry(i%4?.105:.19,h,5),gold,(4.03+h*.5)*sin(a),17.12+(4.03+h*.5)*cos(a),-1.52).rotation.z=-a
+ }
+ // Heavy chains hung from shoulder clasps; low-sided links are merged once.
+ for(let k of [-1,1]){
+ mesh(g,new T.OctahedronGeometry(.56),gold,k*2.86,13.75,3.02).scale.y=1.52
+ for(let i=0;i<15;i++){
+ const t=i/15
+ const link=mesh(g,new T.TorusGeometry(.139,.037,4,9),brass,k*2.86*t,11.6+2.15*t*t,4.65-1.63*t*t)
+ link.rotation.set(i%2?.95:0,k*t*.69,k*t*.85,'YZX');link.scale.x=1.32
+ }
+ }
+ mesh(g,new T.OctahedronGeometry(.64),gold,0,11.51,4.72).scale.set(1,1.83,.51)
+ mesh(g,new T.OctahedronGeometry(.24),light,0,11.51,5.02,false).scale.y=2.45
+ for(let i=-2;i<=2;i++){
+ const h=6.65-Math.abs(i)*1.6
+ mesh(g,new T.ConeGeometry(.13,h,5),brass,.22*i,11.34-h*.5,4.72).rotation.z=pi
+ }
+ // Bound folios form a landing on the outside lane.
+ solid(23*s,4*s,6,12,5,0,0x643526)
+ for(let y of [.6,2.2,3.8]){
+ stone(0xc09770,23*s,y,4*s,6.07,1.14,12.04,1.51)
+ for(let j of [-1,1])stone(brass,23*s,y+j*.58,4*s,6.23,.12,12.24,1.53)
+ }
+ for(let j of [-1,1])box(arch,gold,23*s,5.02,4*s+3.5*j,5.99,.06,.33)
+ for(let i=0;i<2;i++){
+ const cx=2*s,cz=(10+3.45*i)*s,h=i?7:12,r=i?1.42:1.89
+ contact(cx,cz,r,0,h);drum(cx,cz,r,0,h,ivory)
+ for(let j=0;j<21;j++){
+ let a=j*2.4,l=.25+2*rnd()**3
+ ball(arch,ivory,cx+r*cos(a),h-l,cz+r*sin(a),.18).scale.y=l
+ }
+ for(let y of [.2,.58,1.5])ring(arch,brass,cx,y,cz,r,.11,true,true)
+ tube(arch,black,cx,h+.22,cz,.11,.53)
+ flames.push({position:V(cx,h+.97,cz),size:2.6})
+ glow(scene,orange,cx,h+1,cz,11).material.opacity=.53
+ }
  }
 }

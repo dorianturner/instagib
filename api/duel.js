@@ -35,14 +35,14 @@ function release(r){
 }
 function resolve(r){
  clearTimeout(r.timer)
- r.map=winner(r.votes)
+ r.map=winner(r.votes,Math.random,r.exclude)
  r.ready=[false,false]
  both(r,{op:'winner',map:r.map,votes:r.votes})
  r.timer=setTimeout(()=>release(r),20000)
 }
 function ballot(c,r,m){
  if(!r.ready){
- if(m?.op!=='vote'||!validMap(m.map)||r.votes[c.id]===m.map)return
+ if(m?.op!=='vote'||!validMap(m.map)||m.map===r.exclude||r.votes[c.id]===m.map)return
  r.votes[c.id]=m.map
  // Never extend the original deadline or restart the clock on a changed vote.
  if(r.votes.every(validMap)&&r.until-now()>3000){
@@ -64,7 +64,7 @@ function finish(r,reason){
  r.over=true;clearTimeout(r.timer)
  const voting=reason==='end'&&r.players.every(p=>p.canVote)
  if(voting)r.until=now()+16000
- both(r,{op:reason,score:r.players.map(p=>p.kills),until:r.until})
+ both(r,{op:reason,score:r.players.map(p=>p.kills),until:r.until,exclude:r.exclude})
  if(voting){
  r.votes=[null,null]
  r.timer=setTimeout(()=>resolve(r),16000)
@@ -75,10 +75,11 @@ function join(c){
  if(!waiting||waiting.ws.readyState!==1){waiting=c;send(c,{op:'queue'});return}
  const players=[waiting,c]
  waiting=null
- startRound(players,players.every(p=>p.canVote)?winner(players.map(p=>p.preferred)):0)
+ const legacy=players.some(p=>!p.saints)
+ startRound(players,players.every(p=>p.canVote)?winner(players.map(p=>p.preferred),Math.random,legacy?3:-1):0)
 }
 function startRound(players,map){
- const start=now()+1300,r={players,start,map}
+ const start=now()+1300,r={players,start,map,exclude:players.every(p=>p.saints)?map:3}
  players.forEach((p,id)=>{
  p.room=r;p.id=id;p.kills=0
  place(p,arenas[map].starts[id],start)
@@ -94,7 +95,7 @@ function receive(c,data,binary){
  let m
  try{m=JSON.parse(data)}catch{return}
  if(m?.op==='ping'&&Number.isFinite(m.at))return send(c,{op:'pong',at:m.at,t})
- if(m?.op==='join'&&!c.room){c.canVote=m.version===3;c.modern=c.canVote||m.version===2;c.preferred=validMap(m.map)?m.map:null;return join(c)}
+ if(m?.op==='join'&&!c.room){c.saints=m.version===4;c.canVote=c.saints||m.version===3;c.modern=c.canVote||m.version===2;c.preferred=validMap(m.map)?m.map:null;return join(c)}
  if(r?.over)return ballot(c,r,m)
  if(r&&m?.op==='chat'&&typeof m.text==='string'){
  if(t<(c.nextChat||0))return
@@ -129,7 +130,7 @@ function receive(c,data,binary){
  // Read the binary packet in place and reuse all 40 history slots.
  const x=data.readFloatLE(4),y=data.readFloatLE(8),z=data.readFloatLE(12)
  const vx=data.readFloatLE(16),vy=data.readFloatLE(20),vz=data.readFloatLE(24)
- if(!(Math.abs(x)<=36&&y>=-.1&&y<=26&&Math.abs(z)<=31&&vx*vx+vy*vy+vz*vz<=4225&&Math.abs(data.readFloatLE(28))<=7&&Number.isFinite(data.readFloatLE(32))))return
+ if(!(Math.abs(x)<=36&&y>=-.1&&y<=(arenas[r.map].ceiling??27)-1&&Math.abs(z)<=31&&vx*vx+vy*vy+vz*vz<=4225&&Math.abs(data.readFloatLE(28))<=7&&Number.isFinite(data.readFloatLE(32))))return
  const stamp=c.modern?data.readFloatLE(0):t-r.start
  if(!Number.isFinite(stamp)||stamp<0||stamp<=c.lastStamp||stamp>t-r.start+500)return
  const interval=c.lastStamp<0?t-c.lastArrival:Math.max(t-c.lastArrival,stamp-c.lastStamp)

@@ -30,7 +30,7 @@ for(const file of (await readdir('audio')).sort()){
  }
  }else samples[key]=bytes.toString('base64')
 }
-const arenaImages=await Promise.all(['cathedral','bellfoundry','mourning'].map(async n=>'data:image/jpeg;base64,'+(await readFile('docs/vote/'+n+'.jpg')).toString('base64')))
+const arenaImages=await Promise.all(['cathedral','bellfoundry','mourning','saints'].map(async n=>'data:image/jpeg;base64,'+(await readFile('docs/vote/'+n+'.jpg')).toString('base64')))
 const template=await readFile('src/head.html','utf8')
 function page(bg,music,entry){
  const config=JSON.stringify({arenaImages,samples,musicURLs:music,BOLT_RELAY:relay,BOLT_STANDALONE:music===embedded}).replaceAll('<','\\u003c')

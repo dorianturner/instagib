@@ -129,9 +129,9 @@ export function listen(t,me,foe){
  if(t<last||room!==id){
  silence();room=id;last=t;pass=turn=previous=0
  for(const f of feet){f.distance=0;f.ground=undefined}
- delay.delayTime.value=[.119,.078,.057][id]
- feedback.gain.value=[.53,.42,.26][id]
- filter.frequency.value=[3050,3900,2350][id]
+ delay.delayTime.value=[.119,.078,.057,.146][id]
+ feedback.gain.value=[.53,.42,.26,.55][id]
+ filter.frequency.value=[3050,3900,2350,2700][id]
  }
  const dt=Math.min(.1,t-last),phase=t%56,old=last%56
  last=t;right.setFromMatrixColumn(cam.matrixWorld,0)

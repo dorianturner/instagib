@@ -101,7 +101,7 @@ export function network(onEvent){
  const first=best===Infinity,ms=time-m.at
  net.rtt=first?Math.round(ms):Math.round(net.rtt*.8+ms*.2)
  if(ms<best){best=ms;offset=m.t+ms/2-time}
- if(first){clearTimeout(timer);send({op:'join',version:3,map:preferred})}
+ if(first){clearTimeout(timer);send({op:'join',version:4,map:preferred})}
  return
  }
  if(Number.isFinite(m.until))m.until-=offset

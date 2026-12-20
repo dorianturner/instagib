@@ -204,7 +204,7 @@ function networkEvent(m){
  if(!duel)return
  if(m.op==='chat'){showChat(m);return}
  if(m.op==='end'){
- beginVote(m.until)
+ beginVote(m.until,m.exclude??3)
  me.kills=m.score[net.id];bots[0].kills=m.score[1-net.id]
  victory=1.35
  if(!running)finish()
@@ -699,7 +699,8 @@ function paintVote(votes){
  b.querySelector('small').textContent='◆'.repeat(votes.filter(n=>n===i).length)
  }
 }
-function beginVote(until){
+function beginVote(until,exclude=active){
+ voteButtons.forEach((button,id)=>{button.hidden=id===exclude})
  clearInterval(voteClock)
  chosen=myVote=null;paintVote([])
  $('rematch').textContent='Play next'
