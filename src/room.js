@@ -78,12 +78,16 @@ export function remoteShot(p){
  const pan=bearing(p),r=cam.position.distanceTo(p),blocked=wall(cam.position,dir)<r-.4
  const gain=(blocked?.24:.48)/(1+r*.022)
  cue('longbow',gain,1,pan,0,out,blocked?980:0)
+ if(r>23&&!blocked){
+ cue('longbow',gain*.34,.84,-pan*.71,.052+Math.min(r,80)/343,out,2250)
+ cue('heavy',gain*.23,.71,pan*.63,.116+Math.min(r,80)/311,out,1250)
+ }
  cue('heavy',gain*.56,1.12,pan,.002,out,blocked?980:0)
 }
 export function water(p){
  if(arenaId.value!==2||p.y>.2)return false
  const k=p.x<0?-1:1
- return (p.x-16*k)**2+(p.z-6*k)**2<32.49
+ return (p.x-22.4*k)**2+(p.z-8.4*k)**2<32.49*1.96
 }
 export function strike(p,wet){
  const pan=bearing(p),volume=.36/(1+p.distanceTo(cam.position)*.09)

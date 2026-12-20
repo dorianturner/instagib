@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 export const V=(...a)=>new T.Vector3(...a), pi=Math.PI, TAU=pi*2, sin=Math.sin, cos=Math.cos,clamp=T.MathUtils.clamp
-export const scene=new T.Scene(),cam=new T.PerspectiveCamera(76,1,.075,130),gl=new T.WebGLRenderer({canvas:document.querySelector('#screen'),antialias:true,powerPreference:'high-performance'})
+export const scene=new T.Scene(),cam=new T.PerspectiveCamera(76,1,.075,180),gl=new T.WebGLRenderer({canvas:document.querySelector('#screen'),antialias:true,powerPreference:'high-performance'})
 export const group=(parent=scene)=>{let g=new T.Group;parent.add(g);return g}
 const mats=new Map()
 export function mat(col,lit=true){

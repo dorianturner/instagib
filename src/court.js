@@ -135,7 +135,7 @@ function finish(map){
  let m=new T.MeshLambertMaterial({map})
  m.onBeforeCompile=s=>{
  Object.assign(s.uniforms,{arenaId,muck:{value:muck},storm,clock,spark,source,glassLight:{value:stained.map}})
- s.vertexShader='varying vec3 wp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n wp=position;')
+ s.vertexShader='varying vec3 wp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n wp=position/vec3(1.4,1.6,1.4);')
  s.fragmentShader='uniform float arenaId;uniform sampler2D glassLight,muck;uniform vec4 spark,source;uniform float clock,storm;varying vec3 wp;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
  vec3 p=abs(wp);
  vec3 l=p-vec3(10.,3.7,7.7),l2=p-vec3(4.4,2.,16.6);
@@ -144,7 +144,7 @@ function finish(map){
  float ray=exp(-.035*(p.x-.24*p.z)*(p.x-.24*p.z));
  float window=120./(28.+dot(moon,moon));
  vec3 N=inverseTransformDirection(normal,viewMatrix);
- vec3 E=normalize(cameraPosition-wp);
+ vec3 E=normalize(cameraPosition/vec3(1.4,1.6,1.4)-wp);
  vec3 L=normalize(vec3(-.48,.83,.35));
  float gloss=pow(max(0.,dot(reflect(-L,N),E)),28.);
  vec2 pane=(wp.xz-vec2(3.,sign(wp.z)*17.)+wp.y*vec2(.37,.56))/vec2(17.,25.);
@@ -221,7 +221,7 @@ function finish(map){
  float pond=1./(1.+abs(length(wp.xz-sign(wp.x)*vec2(16.,6.))-4.)+.32*p.y);
  outgoingLight=outgoingLight*vec3(.73,1.13,1.06)+vec3(.006,.13,.126)*pond;
  }
- vec3 a=spark.xyz-wp,b=source.xyz-wp;
+ vec3 a=spark.xyz/vec3(1.4,1.6,1.4)-wp,b=source.xyz/vec3(1.4,1.6,1.4)-wp;
  outgoingLight+=vec3(1.,.225,.034)*(spark.w/(1.+dot(a,a))+source.w/(1.+dot(b,b)))*(.14+diffuseColor.rgb);
  #include <opaque_fragment>`)
  }
@@ -495,6 +495,7 @@ export function court(){
  }
  }
  // Painted light pools on the worn flagstones.
+ relics()
  let pool=texture(512,(c,n)=>{
  c.translate(256,256)
  let grad=c.createRadialGradient(0,0,4,0,0,256)
@@ -670,9 +671,9 @@ function mourning(){
  // Reflect the rose glass in the basin without rendering a second camera.
  pool.onBeforeCompile=s=>{
  Object.assign(s.uniforms,{clock,storm,roseGlass:{value:stained.map},ripples:{value:muck}})
- s.vertexShader='varying vec3 basin;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n basin=position;')
+ s.vertexShader='varying vec3 basin;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n basin=position/vec3(1.4,1.6,1.4);')
  s.fragmentShader='varying vec3 basin; uniform float clock,storm;uniform sampler2D roseGlass,ripples;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
- vec3 eye=normalize(cameraPosition-basin);
+ vec3 eye=normalize(cameraPosition/vec3(1.4,1.6,1.4)-basin);
  vec2 st=basin.xz/14.;
  vec2 swell=texture2D(ripples,fract(st+clock*vec2(.009,.017))).rg
            +texture2D(ripples,fract(st.yx*.7-clock*vec2(.019,.012))).gr-1.;
@@ -886,6 +887,248 @@ function twinSaints(){
  tube(arch,black,cx,h+.22,cz,.11,.53)
  flames.push({position:V(cx,h+.97,cz),size:2.6})
  glow(scene,orange,cx,h+1,cz,11).material.opacity=.53
+ }
+ }
+}
+
+// Props are authored in the same units as the architecture, then merged into
+// the static surface index. Slopes get low stepped cores for side contacts.
+function relics(){
+ // Two mipmapped wear samples on the oversized metalwork.
+ const pitted=color=>{
+ const metal=new T.MeshStandardMaterial({color,metalness:.29,roughness:.61})
+ metal.userData.kind='metal'
+ metal.onBeforeCompile=s=>{
+ s.uniforms.grit={value:muck}
+ s.vertexShader='varying vec3 metalPos;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nmetalPos=position;')
+ s.fragmentShader='varying vec3 metalPos;uniform sampler2D grit;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ vec2 p=vec2(metalPos.x+.67*metalPos.z,metalPos.y+.39*metalPos.z);
+ vec3 wear=texture2D(grit,abs(fract(p*.077)*2.-1.)).rgb;
+ float grain=texture2D(grit,abs(fract(p*.36)*2.-1.)).g;
+ diffuseColor.rgb*=clamp(.25+wear.r+grain*.6,.28,1.36)*mix(vec3(.36,.47,.42),vec3(1.),smoothstep(.21,.59,wear.g));`)
+ }
+ return metal
+ }
+ const bronze=pitted(0xbc834a),iron=pitted(0x554853),edge=pitted(0xe7b864)
+ function core(x,z,w,d,top,base=0,radius=0){
+ blocks.push({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,y0:base,y1:top,radius})
+ }
+ function wheelLink(x,y,z,r,angle){
+ const m=mesh(arch,new T.TorusGeometry(r,.21,7,32),iron,x,y,z)
+ m.scale.y=1.43;m.rotation.y=angle
+ for(let k of [-1,1])core(x+k*r*cos(angle),z-k*r*sin(angle),.43,.43,y+.56*r,y-.56*r,.21)
+ }
+ function slope(x,z,length,depth,low,high){
+ for(let i=0;i<16;i++){
+ const u=i/16,y=low+(high-low)*(high>low?u:u+1/16)
+ core(x+(u-.46875)*length,z,length/16,depth,Math.max(.04,y-.12))
+ }
+ const g=group(arch)
+ g.position.set(x,(high+low)/2,z);g.rotation.z=Math.atan2(high-low,length)
+ return g
+ }
+ if(arenaId.value===3){
+ // Split baptismal font at the crossing. Low lips let the player run through.
+ for(let k of [-1,1]){
+ const a=pi/2*k
+ curved(3.16,3.82,.01,.49,a-.91,a+.91,trim)
+ curved(3.09,3.89,.48,.54,a-.91,a+.91,bronze)
+ for(let j=-4;j<=4;j++)core(3.48*cos(a+j*.2),3.48*sin(a+j*.2),.71,.71,.54,0,.23)
+ // Openwork censer on the inner approach, with a clear firing gap.
+ const u=7.2*k,v=-8.3*k
+ tube(arch,iron,u,.31,v,1.71,.62);core(u,v,3.4,3.4,.62,0,1.7)
+ for(let i=0;i<8;i++){
+ const a=i*pi/4+.35,x=u+1.5*cos(a),z=v+1.5*sin(a)
+ tube(arch,bronze,x,1.65,z,.11,2.34)
+ core(x,z,.22,.22,2.82,.6,.11)
+ }
+ for(let y of [.61,2.79])ring(arch,edge,u,y,v,1.52,.13,true,true)
+ mesh(arch,new T.ConeGeometry(1.64,1.37,16),bronze,u,3.46,v)
+ core(u,v,2.64,2.64,3.31,2.79,1.32)
+ ring(arch,brass,u,4.35,v,.37,.08,false,true)
+ flames.push({position:V(u,1.04,v),size:1.68})
+ glow(scene,orange,u,1.22,v,7).material.opacity=.48
+ }
+ for(let i=0;i<28;i++){
+ const a=i*TAU/28
+ box(arch,brass,2.6*cos(a),.016,2.6*sin(a),i%7?.43:1.82,.028,.084).rotation.y=-a
+ }
+ ring(arch,brass,0,.025,0,2.88,.038,true,true)
+ // A giant discarded crown. The broken circlet has two opposing openings.
+ const x=-20.3,z=-14.42
+ const crown=group(arch);crown.position.set(x,0,z)
+ for(let k of [-1,1]){
+ const a=k*pi/2
+ for(const [r,w,y,h,c] of [[3.25,.3,.05,1.24,bronze],[3.19,.45,.12,.22,edge],[3.19,.45,1.14,.16,edge]]){
+ const arc=new T.Shape()
+ arc.absarc(0,0,r+w,a-1.13,a+1.13,false)
+ arc.absarc(0,0,r,a+1.13,a-1.13,true);arc.closePath()
+ mesh(crown,new T.ExtrudeGeometry(arc,{depth:h,curveSegments:18,bevelEnabled:false}),c,0,y,0).rotation.x=-pi/2
+ }
+ for(let i=-4;i<=4;i++){
+ const b=a+i*.25,u=cos(b),v=sin(b),h=i%2?1.12:2.76-.21*Math.abs(i)
+ const post=group(crown);post.position.set(3.4*u,0,3.4*v);post.rotation.y=pi/2-b
+ mesh(post,new T.ConeGeometry(.58,h,5),bronze,0,1.21+h/2,0)
+ mesh(post,new T.OctahedronGeometry(.23),i%2?edge:0x6d1728,0,.76,.22).scale.y=1.6
+ core(x+3.4*u,z+3.4*v,.92,.92,1.3,0,.25)
+ core(x+3.4*u,z+3.4*v,.58,.58,1.18+h*.76,1.3,.29)
+ }
+ }
+ const paper=pitted(0xcead78)
+ // An open illuminated book. Broken lines of gold leaf and rubrication.
+ for(let k of [-1,1]){
+ const g=slope(-19+k*2.26,10.65,4.52,6.1,k>0?.38:1.88,k>0?1.88:.38)
+ // Layer the page block down to a flat leather cover.
+ box(arch,0x4a1820,-19+2.33*k,.11,10.65,4.67,.21,6.36)
+ for(let i=0;i<5;i++){
+ const page=box(arch,i%2?0x896b50:0xb0916a,-19+2.26*k,.19+i*.135,10.65,4.55,.122,6.04)
+ page.rotation.z=k*Math.atan((.16+i*.27)/4.52)
+ }
+ box(g,paper,0,-.14,0,4.8,.29,6.08)
+ for(const i of [-1,1]){
+ box(g,bronze,i*2.17,.019,0,.05,.02,5.54)
+ box(g,bronze,0,.02,i*2.75,4.37,.022,.05)
+ }
+ for(let col of [-1,1])for(let i=0;i<19;i++){
+ const w=1.16+.55*rnd()
+ box(g,i%6?iron:0x741527,col*.98-.84+w/2,.022,-2.36+i*.26,w,.019,i%6?.062:.11)
+ }
+ }
+ box(arch,0x771425,-19,.31,11,.28,.17,7.4)
+ // Shattered iron blade rising to a brass crossguard.
+ const blade=slope(19,-10.9,10,2.36,.1,3.34)
+ solid(23.77,-10.9,2.38,4.9,2.51,0,dark)
+ stone(trim,23.89,2.66,-10.9,2.31,.33,4.81,.53)
+ box(blade,pitted(0xaaa5ad),0,-.17,0,10.55,.35,2.42)
+ box(blade,iron,0,.015,0,10.55,.04,.47)
+ for(let k of [-1,1]){
+ box(blade,edge,0,.024,k*.27,10.48,.035,.066)
+ box(blade,0xb5a99b,0,.005,k*1.14,10.55,.055,.16)
+ }
+ for(let k of [-1,1]){
+ mesh(blade,new T.OctahedronGeometry(.48),bronze,5.12,0,2.65*k)
+ for(let i=0;i<7;i++)box(blade,edge,-3.6+i*.94,.048,.52*k,.19,.04,.19).rotation.y=pi/4
+ }
+ box(blade,bronze,5.12,-.08,0,.55,.72,5.4)
+ core(23.91,-10.9,.56,5.4,3.63,2.87)
+ mesh(blade,new T.OctahedronGeometry(.55),0x69152b,5.12,.24,0)
+ box(blade,iron,6.58,-.07,0,2.5,.54,.54)
+ core(25.33,-10.9,2.34,.54,3.99,3.3)
+ for(let i=0;i<8;i++)box(blade,bronze,5.6+i*.28,-.07,0,.068,.59,.59)
+ mesh(blade,new T.OctahedronGeometry(.66),edge,8,-.07,0)
+ // A broken gauntlet. Four jointed fingers curl into little archways.
+ const palm=mesh(arch,new T.SphereGeometry(1,20,10),trim,21,1,12.92)
+ palm.scale.set(2.42,1.13,2.81)
+ core(21,12.92,4.58,5.24,1.87,0,2.25)
+ for(let i=0;i<4;i++){
+ const z=11.11+i*1.19,h=[2.8,3.6,3.25,2.52][i],end=26.1-Math.abs(i-1.5)*.51
+ const path=new T.CatmullRomCurve3([V(22,1.27,z),V(23.55,h-.55,z),V(24.58,h,z),V(end,h-.77,z),V(end+.2,.33,z)])
+ mesh(arch,new T.TubeGeometry(path,12,.46,10),trim)
+ core(23,z,1.34,.9,h-.3,.94,.43)
+ core(24.57,z,1.91,.89,h+.38,h-.55,.4)
+ core(end,z,.91,.91,h-.32,0,.45)
+ for(let j of [.32,.63]){
+ const q=path.getPoint(j)
+ const cuff=ring(arch,bronze,q.x,q.y,q.z,.47,.065,true,true)
+ cuff.quaternion.setFromUnitVectors(V(0,0,1),path.getTangent(j))
+ }
+ }
+ cable(V(21,.97,11.12),V(22.96,.46,9.13),.61,trim)
+ const wrist=mesh(arch,new T.CylinderGeometry(1.51,1.44,2.35,24),trim,19.35,.91,12.92)
+ wrist.rotation.z=pi/2
+ core(19.35,12.92,2.31,2.84,2.25,0,.78)
+ for(let x of [18.37,18.76]){const cuff=ring(arch,bronze,x,.91,12.92,1.66,.18,false,true);cuff.rotation.y=pi/2}
+ // Loose rosary across the outer lane, with a low spill of wax at the waist.
+ for(let i=0;i<12;i++){
+ let a=i*.32,x=-26-3*sin(a),z=4+3*cos(a)
+ ball(arch,i%4?oak:bronze,x,.39,z,.47)
+ core(x,z,.9,.9,.79,0,.45)
+ }
+ for(let s of [-1,1])for(let i=0;i<8;i++){
+ const x=s*(2+1.86*cos(i*.81)),z=s*(10+2*sin(i*.81))
+ ball(arch,0x968064,x,.02,z,1).scale.set(.72+rnd(),.07,.74+rnd())
+ }
+ return
+ }
+ if(!arenaId.value){
+ // Pew ends, votives and chalices flank the long nave.
+ for(let s of [-1,1]){
+ for(let k of [-1,1]){
+ const x=16*s,z=21*k
+ solid(x,z,7,1.7,1.05,0,oak,false)
+ solid(x,z+k*.74,7,.28,2.36,1,oak,false)
+ for(let j of [-1,1]){
+ solid(x+3.36*j,z,.41,1.67,2.48,1,oak,false)
+ spire(x+3.36*j,z,2.48,.31,.76)
+ }
+ box(arch,brass,x,2.32,z+k*.74,7.1,.11,.34)
+ const cx=30.8*s,cz=15*k
+ tube(arch,0xbaa47d,cx,5.74,cz,1.16,4.68)
+ for(let i=0;i<14;i++){
+ const a=i*2.4,l=.17+.83*rnd()**3
+ ball(arch,0xbaa47d,cx+1.16*sin(a),8.08-l,cz+1.16*cos(a),.091).scale.y=l
+ }
+ tube(arch,black,cx,8.22,cz,.09,.32)
+ core(cx,cz,2.32,2.32,8.08,3.4,1.16)
+ flames.push({position:V(cx,8.67,cz),size:2})
+ for(let j=0;j<4;j++)wheelLink(29*s,24.5-j*3.8,6*k,1.54,j%2*pi/2)
+ }
+ const x=s*14.85
+ const profile=[[1.74,5.61],[1.86,5.96],[.53,6.47],[.35,8.42],[1.29,8.83],[2.11,10.02],[2.39,11.51],[2.22,11.51],[1.95,10.13],[1.1,9],[.01,8.96]]
+ mesh(arch,new T.LatheGeometry(profile.map(([a,b])=>new T.Vector2(a,b)),48),bronze,x,0,0)
+ for(let [r,y] of [[1.81,5.97],[.73,7.57],[2.4,11.38]])ring(arch,edge,x,y,0,r,.102,true,true)
+ for(let i=0;i<12;i++){
+ const a=TAU*i/12
+ mesh(arch,new T.OctahedronGeometry(.29),i%2?edge:0x671b27,x+2.23*sin(a),10.68,2.23*cos(a)).scale.y=1.67
+ }
+ core(x,0,1.1,1.1,8.81,5.6,.55)
+ core(x,0,4.1,4.1,10.14,8.82,2.05)
+ for(let i=0;i<16;i++)core(x+2.27*cos(i*pi/8),2.27*sin(i*pi/8),.9,.9,11.5,10.14,.4)
+ }
+ }else if(arenaId.value===1){
+ for(let s of [-1,1]){
+ for(let j=0;j<4;j++)wheelLink(18*s,24.83-4*j,-6*s,1.62,j%2*pi/2)
+ const x=18*s,z=7*s
+ for(let i=0;i<18;i++){
+ const a=i*TAU/18
+ if(i===4||i===5)continue
+ const u=x+3.42*cos(a),v=z+3.42*sin(a)
+ box(arch,bronze,u,.53,v,1.5,1.06,.92).rotation.y=-a
+ core(u,v,1.08,1.08,1.06,0,.41)
+ }
+ ring(arch,iron,x,.52,z,2.91,.5,true,true)
+ for(let j=0;j<6;j++)box(arch,brass,x,.4,z,5.65,.72,.42).rotation.y=j*pi/6
+ tube(arch,bronze,x,.67,z,1.06,1.34);core(x,z,2,2,1.34,0,1)
+ }
+ }else{
+ for(let s of [-1,1]){
+ const waterJets=group()
+ // Sarcophagi with recumbent effigies, a broken crossing and a tiered font.
+ const x=16*s,z=6*s
+ for(let [r,y] of [[2,4.74],[1.36,6.25],[.74,7.47]]){
+ tube(arch,trim,x,y-.62,z,.36,1.24)
+ mesh(arch,new T.CylinderGeometry(r,r*.47,.42,32),wall,x,y,z)
+ ring(arch,0x76ffe2,x,y+.23,z,r,.04)
+ core(x,z,2*r,2*r,y+.21,y-.25,r)
+ core(x,z,.72,.72,y,y-1.31,.36)
+ }
+ for(let j=0;j<8;j++){
+ const a=TAU*j/8
+ const path=new T.QuadraticBezierCurve3(V(x,7.76,z),V(x+2.55*cos(a),9,z+2.55*sin(a)),V(x+4.27*cos(a),.08,z+4.27*sin(a)))
+ mesh(waterJets,new T.TubeGeometry(path,12,.038,4),0x50989c)
+ }
+ batch(waterJets)
+ for(let k of [-1,1]){
+ const xx=21*s,zz=22.5*s+k*2.51
+ solid(xx,zz,7,2.36,6.43,5,dark)
+ ball(arch,trim,xx,6.6,zz,1).scale.set(1.94,.48,.65)
+ ball(arch,trim,xx+2.08*s,6.7,zz,.48)
+ }
+ for(let j=0;j<4;j++){
+ const xx=s*(13.8-2.43*j)
+ solid(xx,14*s,2.42,2.33,13.43-j*.16,12.65-j*.16,trim,false)
+ }
+ for(let j=0;j<3;j++){const u=s*(30-j*6);tower(u,s*26,19+3*j,1.66);core(u,s*26,3.32,3.32,19+3*j,5,1.6)}
  }
  }
 }

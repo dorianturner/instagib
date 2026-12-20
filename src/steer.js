@@ -1,10 +1,11 @@
+import {runSpeed} from './arenas.js'
 // Apply a braking budget through zero. A short gap between opposite taps
 // shouldn't turn a reversal into a fresh start at full acceleration.
 export function steer(a,wish,dt){
  const v=a.v,speed=Math.hypot(v.x,v.z),moving=wish.x*wish.x+wish.z*wish.z>.01
- const limit=Math.max(15.5,speed-dt*(a.ground?28:6))
+ const limit=Math.max(runSpeed,speed-dt*(a.ground?28:6))
  const dot=speed>.01?(v.x*wish.x+v.z*wish.z)/speed:0
- const reverse=a.ground?136:88
+ const reverse=a.ground?142.8:92.4
  if(moving&&speed>.65&&dot<-.62){
  a.turn=Math.min(.48,(speed+limit)/reverse);a.tx=wish.x;a.tz=wish.z
  }else if(moving&&a.turn&&a.tx*wish.x+a.tz*wish.z<.72)a.turn=0

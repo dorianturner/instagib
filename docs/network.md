@@ -9,3 +9,7 @@
 - Append #inspect to the game URL to read inspectGame.state() in the browser console. The buffer and coast fields are milliseconds, gaps counts receive intervals over 55 ms, and received counts accepted poses since the last reset.
 
 Run npm run build and npm test to exercise the relay, pose history, shield, shot, cadence, backpressure, reversal, wall, stale sample and spawn cases. To compare the previous client, run git show 80600dc:src/network.js > /tmp/before.js and node tests/playback.mjs /tmp/before.js src/network.js. The severe case injects 145 and 110 ms stalls into a constant-speed replay. Buffering trades extra opponent display delay for continuity. A long TCP stall can still freeze movement.
+
+### Arena scale compatibility
+
+Version 5 clients use expanded arena coordinates. The relay pairs them in a separate queue so clients with older geometry never duel across different collision maps. Update both the relay and the client together. Pose packet size is unchanged.

@@ -1,4 +1,4 @@
-import {arenas} from './arenas'
+import {arenas,width as W,height as H,player,launchSpeed} from './arenas'
 import {steer} from './steer'
 import {Box3,Matrix4,Ray} from 'three'
 import {support,castStone} from './surface'
@@ -45,7 +45,7 @@ export function wall(p,d){
  t=Math.min(t,100)
  if(arenaId.value===1){
  const a=d.x*d.x+d.z*d.z,b=p.x*d.x+p.z*d.z
- if(a>.0001)t=Math.min(t,(Math.sqrt(Math.max(0,b*b+a*(29*29-p.x*p.x-p.z*p.z)))-b)/a)
+ if(a>.0001)t=Math.min(t,(Math.sqrt(Math.max(0,b*b+a*((29*W)**2-p.x*p.x-p.z*p.z)))-b)/a)
  }
  if(arenaId.value===3){
  // Exit the union of the two rotundas. Rays may cross the waist.
@@ -53,8 +53,8 @@ export function wall(p,d){
  if(a>.0001){
  let far=0
  for(let i=0;i<2;i++){
- const x=p.x-(i?1:-1)*(p.x<0?-15:15),b=x*d.x+p.z*d.z
- const disc=b*b+a*(400-x*x-p.z*p.z)
+ const x=p.x-(i?1:-1)*(p.x<0?-15*W:15*W),b=x*d.x+p.z*d.z
+ const disc=b*b+a*(400*W*W-x*x-p.z*p.z)
  if(disc<0)continue
  const root=Math.sqrt(disc)
  if((-b-root)/a<=far+.0001)far=Math.max(far,(root-b)/a)
@@ -158,8 +158,8 @@ export function intersect(p,d,a,limit=Infinity,radius=boltRadius){
 
  let x=a.p.x-p.x,z=a.p.z-p.z,t=Infinity
  for(let [h,r] of [[.39,.42],[.84,.455],[1.31,.526],[1.81,.385]]){
- h*=.73;r=r*.73+radius;let y=a.p.y+h-p.y,b=x*d.x+y*d.y+z*d.z,k=r*r-x*x-y*y-z*z+b*b
- if(k>=0&&b+Math.sqrt(k)>=0){let u=Math.max(0,b-Math.sqrt(k));if(u<t){t=u;a.headHit=h>1.23;a.lowHit=!a.headHit&&Math.abs(p.y+d.y*u-a.p.y-.61)<.115&&Math.abs(x*d.z-z*d.x)<.19}}
+ h*=.73*player;r=r*.73*player+radius;let y=a.p.y+h-p.y,b=x*d.x+y*d.y+z*d.z,k=r*r-x*x-y*y-z*z+b*b
+ if(k>=0&&b+Math.sqrt(k)>=0){let u=Math.max(0,b-Math.sqrt(k));if(u<t){t=u;a.headHit=h>1.23*player;a.lowHit=!a.headHit&&Math.abs(p.y+d.y*u-a.p.y-.61*player)<.115*player&&Math.abs(x*d.z-z*d.x)<.19*player}}
  }
  return t
 }
@@ -167,15 +167,15 @@ export function intersect(p,d,a,limit=Infinity,radius=boltRadius){
 // The inner edge is circular and the two ends are radial cuts.
 function gallery(p,upper){
  const angle=upper?1.27:.37
- return Math.min(Math.hypot(p.x,p.z)-(upper?21.4:19.9),Math.abs(p.z)*Math.cos(angle)-Math.abs(p.x)*Math.sin(angle))
+ return Math.min(Math.hypot(p.x,p.z)-(upper?21.4:19.9)*W,Math.abs(p.z)*Math.cos(angle)-Math.abs(p.x)*Math.sin(angle))
 }
-const r=.25,head=1.51
+const r=.25*player,head=1.51*player
 export function motion(a,wish,jump,boost,dt){
  let {p,v}=a,old=p.y,ground=a.ground
  if(ground)a.grace=.088;else a.grace-=dt
  if(jump&&a.grace>0){v.y=12.9;a.grace=-1;a.ground=false;a.jumped=true}
  if(boost&&a.boost<=0){
- v.copy(boost).multiplyScalar(-30)
+ v.copy(boost).multiplyScalar(-launchSpeed)
  a.turn=0;a.impulse=.115
  a.boost=.66;a.grace=-1;a.ground=false;a.launched=true
  }
@@ -188,11 +188,11 @@ export function motion(a,wish,jump,boost,dt){
  if(!delta)continue
  const before=p[axis]
  p[axis]+=delta
- if(arenaId.value===1&&p.y+head>3.92&&p.y<8){
- const upper=p.y>=4.999
- const rise=(upper?8:5)-p.y
+ if(arenaId.value===1&&p.y+head>3.92*H&&p.y<8*H){
+ const upper=p.y>=4.999*H
+ const rise=(upper?8:5)*H-p.y
  if(gallery(p,upper)>-r){
- if(a.ground&&v.y<=0&&rise<.555)p.y+=rise
+ if(a.ground&&v.y<=0&&rise<.555*H)p.y+=rise
  else{
  const after=gallery(p,upper)
  p[axis]=before
@@ -205,7 +205,7 @@ export function motion(a,wish,jump,boost,dt){
  if(p.y>=b.y1-.001||p.y+head<=b.y0+.001||p[other]+r<=b[side0]+.00001||p[other]-r>=b[side1]-.00001||p[axis]+r<=b[lo]||p[axis]-r>=b[hi])continue
  let pad=inset(b,other,p[other])
  if(p[axis]+r<=b[lo]+pad||p[axis]-r>=b[hi]-pad)continue
- if(b.y1-p.y<.555&&v.y<=0&&a.ground){p.y=b.y1;continue}
+ if(b.y1-p.y<.555*H&&v.y<=0&&a.ground){p.y=b.y1;continue}
  // Resolve only faces crossed this tick. An existing overlap must
  // never push the player across an entire slab. Allow movement out.
  const low=b[lo]+pad-r,high=b[hi]-pad+r
@@ -216,28 +216,33 @@ export function motion(a,wish,jump,boost,dt){
  v[axis]=0;a.blocked=true
  }
  }
- p.x=clamp(p.x,-35.72,35.72);p.z=clamp(p.z,-30.72,30.72)
+ p.x=clamp(p.x,-35.72*W,35.72*W);p.z=clamp(p.z,-30.72*W,30.72*W)
  if(arenaId.value===1||arenaId.value===3){
- const center=arenaId.value===1?0:p.x<0?-15:15
- const limit=center?19.68:28.7
+ const center=arenaId.value===1?0:p.x<0?-15*W:15*W
+ const limit=center?19.68*W:28.7*W
  const radius=Math.hypot(p.x-center,p.z)
  if(radius>limit){
  const x=(p.x-center)/radius,z=p.z/radius,out=Math.max(0,v.x*x+v.z*z)
  p.x=center+x*limit;p.z=z*limit;v.x-=out*x;v.z-=out*z;a.blocked=true
  }
  }
- let bottom=floor(p,r-.0001,local),top=(arenas[arenaId.value].ceiling??27)-1.58
+ let bottom=floor(p,r-.0001,local),top=(arenas[arenaId.value].ceiling??27)-1.58*player
  if(arenaId.value===1&&gallery(p,false)>-r){
- if(p.y+head<=3.921)top=3.92-head
- if(p.y>=4.999)bottom=Math.max(bottom,5)
- if(p.y>=7.999&&gallery(p,true)>-r)bottom=8
+ if(p.y+head<=3.921*H)top=3.92*H-head
+ if(p.y>=4.999*H)bottom=Math.max(bottom,5*H)
+ if(p.y>=7.999*H&&gallery(p,true)>-r)bottom=8*H
  }
  for(let b of local)if(b.y0>p.y+head-.002&&overlaps(b,p,r))top=Math.min(top,b.y0-head)
- if(v.y<=0)bottom=support(p,bottom,a.ground?.45:0,top)
+ if(v.y<=0)bottom=support(p,bottom,a.ground?.45*H:0,top)
  v.y-=32*dt;p.y+=dt*v.y
  if(p.y>top){p.y=top;v.y=Math.min(0,v.y)}
  a.ground=p.y<=bottom||(ground&&v.y<=0&&p.y-bottom<.34)
  if(a.ground){if(v.y< -8)a.landed=true;p.y=bottom;v.y=0}
+ // Carry uphill speed off the broken sword at the crossguard.
+ if(arenaId.value===3&&ground&&a.ground&&v.x>7&&old>=3*H&&
+    Math.abs(p.z/W+10.9)<1.2&&p.x>=23.65*W&&p.x-v.x*dt<23.65*W){
+ v.y=v.x*.324*H/W;a.ground=false
+ }
  if(a.ground&&p.y>old)a.step+=p.y-old
  a.step=Math.min(.57,a.step)*Math.exp(-dt*18)
 }

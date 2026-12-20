@@ -240,13 +240,13 @@ export function knight(i){
  const bolt=rod(weapon,0xffdfa0,V(0,.115,.07),V(0,.115,.79),.022,false)
  bolt.geometry=bolt.geometry.clone().applyMatrix4(new T.Matrix4().makeRotationX(pi/2)).scale(.022,.022,.72).translate(0,.115,.32).toNonIndexed()
  bolt.scale.setScalar(1);bolt.rotation.set(0,0,0);bolt.position.set(0,0,.07)
- g.scale.setScalar(.73)
+ g.scale.setScalar(.73*.85)
  for(let part of parts){
  let shell=group(part)
  // All parts were baked into parent coordinates, so share one outline draw per joint.
  let edges=mergeGeometries(part.children.filter(m=>m.isMesh).map(m=>m.geometry))
  let edge=new T.Mesh(edges,new T.ShaderMaterial({
- side:T.BackSide,vertexShader:`void main(){vec4 q=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);q.xy+=n.xy*(.019+.0027*abs(q.z));gl_Position=projectionMatrix*q;}`,
+ side:T.BackSide,vertexShader:`void main(){vec4 q=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);q.xy+=n.xy*(.016+.0031*abs(q.z));gl_Position=projectionMatrix*q;}`,
  fragmentShader:'void main(){gl_FragColor=vec4(1.,.23,.36,1.);}'
  }))
  shell.add(edge)
@@ -256,11 +256,12 @@ export function knight(i){
 }
 const beams=[],bits=[]
 export function trace(a,b,own,head=false,level=0){
+ const linger=clamp((a.distanceTo(b)-20)*.003,0,.11)
  for(let pass=0;pass<2;pass++){
  let m=beams.find(o=>!o.visible)
  if(!m){m=mesh(scene,line,new T.MeshBasicMaterial({transparent:true,depthWrite:false}));beams.push(m)}
  m.visible=true;m.material.color.set(pass?(head?0xff0032:own?level>=10?0xffe38a:0xff9e32:0xf8194d):head?0xffe5eb:0xfff4d4)
- m.life=m.max=(pass?.21:.116)+Math.min(level,10)*.006;m.amp=pass?.36:1;m.material.opacity=m.amp;join(m,a,b,pass?.067:.022)
+ m.life=m.max=linger+(pass?.21:.116)+Math.min(level,10)*.006;m.amp=pass?.36:1;m.material.opacity=m.amp;join(m,a,b,pass?.067:.022)
  }
 }
 const fragment=new T.OctahedronGeometry(.88)
@@ -295,7 +296,7 @@ export function animate(dt){
  let t=clamp(m.life,0,1);m.visible=t<1;m.material.opacity=.86*(1-t)**2
  m.scale.setScalar(m.radius*t*(2-t))
  }
- if(blast.visible){life.value+=dt;ghost.visible=ghost.visible&&life.value<.32;flare.material.opacity=1.75*Math.exp(-life.value*11);blast.visible=life.value<1.36}
+ if(blast.visible){life.value+=dt*(blast.userData.distant?.78:1);ghost.visible=ghost.visible&&life.value<.32;flare.material.opacity=1.75*Math.exp(-life.value*11);blast.visible=life.value<1.36}
  for(let m of beams)if(m.visible){m.life-=dt;m.visible=m.life>0;m.material.opacity=m.amp*m.life/m.max}
  chips.count=0;for(let m of bits)if(m.visible){m.life-=dt;m.visible=m.life>0;m.v.y-=24*dt;m.position.addScaledVector(m.v,dt);m.rotation.x+=dt*7;m.rotation.z+=dt*11;let s=Math.max(.001,m.size*m.life/m.max);m.scale.set(s,s*2.8,s);m.updateMatrix();chips.setMatrixAt(chips.count,m.matrix);chips.setColorAt(chips.count++,m.material.color)}
  chips.visible=chips.count>0
@@ -321,7 +322,7 @@ function prepare(body,legs){
  for(let node of [body,...legs])for(let m of node.children){
  m.updateMatrix()
  let geo=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()
- geo.applyMatrix4(m.matrix).translate(node.position.x,node.position.y,node.position.z).scale(.73,.73,.73).translate(0,-.98,0)
+ geo.applyMatrix4(m.matrix).translate(node.position.x,node.position.y,node.position.z).scale(.6205,.6205,.6205).translate(0,-.833,0)
  geo.computeBoundingSphere()
  let p=geo.boundingSphere.center
  add(geo,p,V().randomDirection().multiplyScalar(3+Math.random()*6).addScaledVector(p,4).add(V(0,4,0)),m.material.color.clone().multiplyScalar(2.5))
@@ -382,11 +383,12 @@ function prepare(body,legs){
  sparksGPU=sparks;sparks.frustumCulled=false;blast.add(sparks)
 }
 const flare=glow(blast,0xff9340,0,0,0,7)
-export function explode(p,yaw,d,floor=0,fast=false,low=false,head=false){
+export function explode(p,yaw,d,floor=0,fast=false,low=false,head=false,distant=false){
+ blast.userData.distant=distant
  baseY.value=floor-p.y
  ghost.visible=!low
  sparksGPU.geometry.setDrawRange(0,low?900:3000)
- if(d)drive.value.copy(d).applyAxisAngle(up,-yaw).multiplyScalar(fast?19:12);else drive.value.setScalar(0)
+ if(d)drive.value.copy(d).applyAxisAngle(up,-yaw).multiplyScalar(distant?23:fast?19:12);else drive.value.setScalar(0)
  if(head)drive.value.y+=3
  life.value=0;blast.visible=true;blast.position.copy(p);blast.rotation.y=yaw
 }

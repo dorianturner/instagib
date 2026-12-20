@@ -15,7 +15,7 @@ await once(server,'listening')
 const host='127.0.0.1:'+server.address().port
 for(let i=0;i<arenas.length;i++)assert.equal(winner([],()=>(i+.5)/arenas.length),i)
 const peers=[0,1].map(()=>new WebSocket('ws://'+host+'/api/duel',{origin:'http://'+host}))
-const send=(i,op,map)=>peers[i].send(JSON.stringify({op,map,version:4}))
+const send=(i,op,map)=>peers[i].send(JSON.stringify({op,map,version:5}))
 const both=(op,complete=false)=>Promise.all(peers.map(s=>new Promise((resolve,reject)=>{
  const timer=delay(()=>reject(Error('Missing '+op)),2500)
  function read(data){

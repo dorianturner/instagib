@@ -9,13 +9,13 @@ function sample(warmup,launch,strafe){
  let seed=335
  Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const brain=controller(1,0,{warmup,wall:()=>100,cast:()=>false,near:()=>false,log(){},
- motion(a,w,j,l,dt){a.v.copy(w).multiplyScalar(15.5);a.p.addScaledVector(a.v,dt)},
+ motion(a,w,j,l,dt){a.v.copy(w).multiplyScalar(16.275);a.p.addScaledVector(a.v,dt)},
  fire(a,p,d){
  a.cd=.54
  if(launch&&b.ground)return
  shots++
  const ray=new Ray(p,d)
- if([[.39,.42],[.84,.455],[1.31,.526],[1.81,.385]].some(([y,r])=>ray.distanceSqToPoint(b.p.clone().add(V(0,y*.73,0)))<(.73*r+.048)**2))hits++
+ if([[.39,.42],[.84,.455],[1.31,.526],[1.81,.385]].some(([y,r])=>ray.distanceSqToPoint(b.p.clone().add(V(0,y*.6205,0)))<(.6205*r+.048)**2))hits++
  }})
  brain.spawn(a,0)
  for(let i=0;i<120*150;i++){

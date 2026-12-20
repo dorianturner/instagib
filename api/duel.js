@@ -1,4 +1,4 @@
-import {arenas,validMap,winner} from '../src/arenas.js'
+import {arenas,original,width,validMap,winner} from '../src/arenas.js'
 import http from 'node:http'
 import {WebSocketServer, WebSocket} from 'ws'
 const now=()=>performance.now()
@@ -11,7 +11,7 @@ server.on('upgrade',(req,socket,head)=>{
  socket.setNoDelay?.(true)
  hub.handleUpgrade(req,socket,head,ws=>hub.emit('connection',ws))
 })
-let waiting=null
+const queues=[null,null]
 const send=(c,m)=>{if(c.ws.readyState===WebSocket.OPEN)c.ws.send(JSON.stringify(m))}
 const both=(r,m)=>{
  const json=JSON.stringify(m)
@@ -71,18 +71,19 @@ function finish(r,reason){
  }else for(const c of r.players){c.room=null;c.ws.close(1000)}
 }
 function join(c){
+ const waiting=queues[c.pool]
  if(c.room||waiting===c)return
- if(!waiting||waiting.ws.readyState!==1){waiting=c;send(c,{op:'queue'});return}
+ if(!waiting||waiting.ws.readyState!==1){queues[c.pool]=c;send(c,{op:'queue'});return}
  const players=[waiting,c]
- waiting=null
+ queues[c.pool]=null
  const legacy=players.some(p=>!p.saints)
  startRound(players,players.every(p=>p.canVote)?winner(players.map(p=>p.preferred),Math.random,legacy?3:-1):0)
 }
 function startRound(players,map){
- const start=now()+1300,r={players,start,map,exclude:players.every(p=>p.saints)?map:3}
+ const start=now()+1300,r={players,start,map,arena:(players[0].pool?arenas:original)[map],exclude:players.every(p=>p.saints)?map:3}
  players.forEach((p,id)=>{
  p.room=r;p.id=id;p.kills=0
- place(p,arenas[map].starts[id],start)
+ place(p,r.arena.starts[id],start)
  send(p,{op:'match',id,start,map})
  })
  r.timer=setTimeout(()=>finish(r,'end'),121300)
@@ -95,7 +96,7 @@ function receive(c,data,binary){
  let m
  try{m=JSON.parse(data)}catch{return}
  if(m?.op==='ping'&&Number.isFinite(m.at))return send(c,{op:'pong',at:m.at,t})
- if(m?.op==='join'&&!c.room){c.saints=m.version===4;c.canVote=c.saints||m.version===3;c.modern=c.canVote||m.version===2;c.preferred=validMap(m.map)?m.map:null;return join(c)}
+ if(m?.op==='join'&&!c.room){if(queues.includes(c))return;c.pool=Number(m.version===5);c.saints=c.pool===1||m.version===4;c.canVote=c.saints||m.version===3;c.modern=c.canVote||m.version===2;c.preferred=validMap(m.map)?m.map:null;return join(c)}
  if(r?.over)return ballot(c,r,m)
  if(r&&m?.op==='chat'&&typeof m.text==='string'){
  if(t<(c.nextChat||0))return
@@ -106,8 +107,8 @@ function receive(c,data,binary){
  if(!r||t<r.start||t>=r.start+120000)return
  const foe=r.players[1-c.id]
  if(m?.op==='spawn'&&c.dead&&t>=c.revive){
- const positions=[...arenas[r.map].starts,...arenas[r.map].spawns]
- const pool=positions.filter(p=>Math.hypot(p[0]-foe.pos[0],p[2]-foe.pos[2])>15)
+ const positions=[...r.arena.starts,...r.arena.spawns]
+ const pool=positions.filter(p=>Math.hypot(p[0]-foe.pos[0],p[2]-foe.pos[2])>(c.pool?25:15))
  place(c,pool[Math.floor(Math.random()*pool.length)],t)
  both(r,{op:'spawn',id:c.id,p:c.pos,t})
  return
@@ -130,7 +131,7 @@ function receive(c,data,binary){
  // Read the binary packet in place and reuse all 40 history slots.
  const x=data.readFloatLE(4),y=data.readFloatLE(8),z=data.readFloatLE(12)
  const vx=data.readFloatLE(16),vy=data.readFloatLE(20),vz=data.readFloatLE(24)
- if(!(Math.abs(x)<=36&&y>=-.1&&y<=(arenas[r.map].ceiling??27)-1&&Math.abs(z)<=31&&vx*vx+vy*vy+vz*vz<=4225&&Math.abs(data.readFloatLE(28))<=7&&Number.isFinite(data.readFloatLE(32))))return
+ if(!(Math.abs(x)<=36*(c.pool?width:1)&&y>=-.1&&y<=(r.arena.ceiling??27)-1&&Math.abs(z)<=31*(c.pool?width:1)&&vx*vx+vy*vy+vz*vz<=4225&&Math.abs(data.readFloatLE(28))<=7&&Number.isFinite(data.readFloatLE(32))))return
  const stamp=c.modern?data.readFloatLE(0):t-r.start
  if(!Number.isFinite(stamp)||stamp<0||stamp<=c.lastStamp||stamp>t-r.start+500)return
  const interval=c.lastStamp<0?t-c.lastArrival:Math.max(t-c.lastArrival,stamp-c.lastStamp)
@@ -155,7 +156,7 @@ hub.on('connection',ws=>{
  ws.on('error',()=>ws.terminate())
  ws.on('close',()=>{
  clearTimeout(refresh)
- if(waiting===c)waiting=null
+ if(queues[c.pool]===c)queues[c.pool]=null
  if(c.room?.over)release(c.room)
  else if(c.room)finish(c.room,'left')
  })

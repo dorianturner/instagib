@@ -3,10 +3,11 @@ import {arenaId,V,scene,texture,mesh,TAU,cos,sin,pi} from './world'
 import {storm} from './court'
 const t={value:0}, pulse={value:-5}, origin={value:V()},burst={value:-5}
 const shot={value:-5},start={value:V()},end={value:V()},death={value:-5},ash={value:V()}
-export function disturb(a,b,time){start.value.copy(a);end.value.copy(b);shot.value=time}
-export function remnant(p,time){ash.value.copy(p);death.value=time}
+const local=V(1/1.4,1/1.6,1/1.4)
+export function disturb(a,b,time){start.value.copy(a).multiply(local);end.value.copy(b).multiply(local);shot.value=time}
+export function remnant(p,time){ash.value.copy(p).multiply(local);death.value=time}
 const additive={transparent:true,depthWrite:false,blending:T.AdditiveBlending}
-export function launch(p,time){origin.value.copy(p);burst.value=time}
+export function launch(p,time){origin.value.copy(p).multiply(local);burst.value=time}
 export function ignite(time){pulse.value=time}
 const layers=[]
 export function update(time,low=false){
@@ -272,7 +273,7 @@ function shafts(){
  uniform float t,storm;varying vec2 v;varying vec4 tint;
  void main(){
  v=uv;vec3 axis=normalize(endPos-base);
- vec3 across=cross(axis,normalize(cameraPosition-base));
+ vec3 across=cross(axis,normalize(cameraPosition/vec3(1.4,1.6,1.4)-base));
  float angle=length(across);
  vec3 p=mix(base,endPos,v.y)+across/max(.01,angle)*position.x*props.x*(1.4+v.y*2.);
  vec4 q=modelViewMatrix*vec4(p,1.);

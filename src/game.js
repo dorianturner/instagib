@@ -6,7 +6,7 @@ import {enqueue,resetMedals,paintMedals,primeIcons,recap} from './insignia'
 import {reward} from './audio'
 const collection=new Map()
 let awards=[]
-import {arenas,validMap,winner} from './arenas'
+import {width as span,height as rise,player,arenas,validMap,winner} from './arenas'
 import {controller,styles,adaptiveSkill} from './bot'
 import {network} from './network'
 import {atmosphere,launch,ignite,update,remnant,disturb} from './ambience'
@@ -24,6 +24,7 @@ let budget=1,elapsedWindow=0,slow=0,framesSeen=0
 let quality=.8,width,height,ratio,running=false,done=false,keys={},yaw=0,pitch=0,age=0,kick=0,hit=0,flash=0,wind=0,jump=0,boost=0,fire=0,side=0,walk=0,streak=0
 const worlds=[]
 let active=-1,practice=0,positions=[]
+const arenaScale=V(span,rise,span)
 function loadMap(id){
  if(!validMap(id)||id===active)return
  if(active>=0)scene.remove(...worlds[active].objects)
@@ -35,6 +36,19 @@ function loadMap(id){
  }else{
  const old=new Set(scene.children)
  court();atmosphere(flames)
+ // Bake masonry once so the support and shot index reads world coordinates.
+ for(const obj of scene.children){
+ if(old.has(obj)||obj===cam||obj.isLight)continue
+ if(obj.name==='masonry'){
+ for(const m of obj.children)m.geometry.scale(span,rise,span)
+ }else{
+ obj.position.multiply(arenaScale);obj.scale.multiply(arenaScale)
+ }
+ }
+ for(const b of blocks){
+ b.x0*=span;b.x1*=span;b.z0*=span;b.z1*=span;b.y0*=rise;b.y1*=rise;b.radius*=span
+ }
+ scene.fog.density/=span
  worlds[id]={objects:scene.children.filter(obj=>obj!==cam&&!old.has(obj)),fog:scene.fog,blocks:blocks.slice()}
  }
  indexBlocks();indexStone()
@@ -133,9 +147,9 @@ function spawn(a,first=false){
  a.tilt=a.squat=a.chain=a.turn=a.impulse=0;a.blind=a.detour=0;a.route=null;if(!first)for(let q of positions){
  let r=V(...q),other=actors.find(b=>b!==a&&!b.dead),score=Math.random()*7
  if(other){
- let delta=at(other).sub(r.clone().add(V(0,1.2,0))),len=delta.length()
- score+=Math.min(18,len)-Math.max(0,len-29)*.7+(wall(r.clone().add(V(0,1.2,0)),delta.normalize())>=len-.2?6:0)
- if(len<12)score-=30
+ let delta=at(other).sub(r.clone().add(V(0,1.2*player,0))),len=delta.length()
+ score+=Math.min(28,len)-Math.max(0,len-46)*.65+(wall(r.clone().add(V(0,1.2*player,0)),delta.normalize())>=len-.2?6:0)
+ if(len<21)score-=30
  }
  if(score>best){best=score;pos=q}
  }
@@ -166,9 +180,9 @@ function reset(){
  for(let a of actors){a.shots=a.kills=a.deaths=0;spawn(a,true)}
  $('tag').textContent=''
 }
-const at=(a,y=.985)=>a.p.clone().add(V(0,y,0))
+const at=(a,y=.985*player)=>a.p.clone().add(V(0,y,0))
 function camera(){
- cam.position.copy(me.p);cam.position.y+=1.255-me.step
+ cam.position.copy(me.p);cam.position.y+=1.255*player-me.step
  cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld()
  me.forward.set(-sin(yaw),0,-cos(yaw))
 }
@@ -226,7 +240,7 @@ function networkEvent(m){
  disturb(start,point,age);wake(start,point,m.hit===2,a.chain,false)
  flareAt(p,9,true);flareAt(point,m.hit?49:6)
  incoming(p,d,point,m.hit||m.shield)
- if(!m.hit&&!m.shield)miss(p,d,castStone(p,d,110))
+ if(!m.hit&&!m.shield)miss(p,d,castStone(p,d,155))
  }
  const facts=own?pending.get(m.seq):null
  if(own){pending.delete(m.seq);if(!m.hit)chain=heads=0}
@@ -270,8 +284,8 @@ function miss(p,d,h){
  if(h.kind!=='water'&&!lowFX)shatter(h.point,false)
 }
 function shoot(a,p,d){
- a.safe=age;const surface=castStone(p,d,110)
- let dist=surface?.point.distanceTo(p)??110,victim
+ a.safe=age;const surface=castStone(p,d,155)
+ let dist=surface?.point.distanceTo(p)??155,victim
  for(let b of actors)if(!b.dead&&a!==b){
  let t=intersect(p,d,b,dist)
  if(b.model?Number.isFinite(t):t<dist){dist=t;victim=b}
@@ -317,7 +331,7 @@ function kill(a,victim,d,point,played=false,air=false,facts=null){
  banner=awards[0]||'';bannerUntil=age+1.65+.38*(awards.length-1)
  revenge=false
  const ground=burst(centre,d,head,victim.lowHit,info.fast)
- explode(centre,victim.model.g.rotation.y,d,ground,info.fast,lowFX,head)
+ explode(centre,victim.model.g.rotation.y,d,ground,info.fast,lowFX,head,info.distance>=32)
  if(info.flying)wave(centre,2.8,0xff7850,true)
  if(info.closeCall||info.broken>=5)wave(centre,4,0xff244b)
  if(info.thread)shatter(info.thread,false)
@@ -495,7 +509,7 @@ function draw(preview=false){
  if(bots[0].dead&&(!banner||age>=bannerUntil)){c.fillStyle='#ffa18d';c.fillText(names[1]+'   '+(bots[0].dead>.001?bots[0].dead.toFixed(1):'†'),0,-y+75)}
  c.restore()
  for(let a of bots)if(!a.dead){
- let q=marker.copy(a.p);q.y+=.985;q.applyMatrix4(cam.matrixWorldInverse)
+ let q=marker.copy(a.p);q.y+=.985*player;q.applyMatrix4(cam.matrixWorldInverse)
  if(q.z<0&&Math.abs(q.x)<-q.z*.76*cam.aspect&&Math.abs(q.y)<-q.z*.76)continue
  let threat=a.lock>0&&a.target===me
  c.save();c.rotate(Math.atan2(q.x,-q.z));c.translate(0,-Math.min(x,y)*.72)

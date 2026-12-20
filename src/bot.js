@@ -1,5 +1,6 @@
 // The controller receives observations, never keyboard or mouse state.
 // All distances are arena units and durations are simulation seconds.
+import {player,launchSpeed,width,height as scaleY} from './arenas.js'
 import {Vector3} from 'three'
 const V=(...p)=>new Vector3(...p)
 const up=V(0,1,0),clamp=(x,l,h)=>Math.min(h,Math.max(l,x))
@@ -39,7 +40,7 @@ for(const k of [-1,1]){
  routes.push(V(0,0,k*22),V(17*k,5.6,0),V(29*k,8.6,0),V(0,19.05,18*k))
  for(const j of [-1,1])routes.push(V(k*10,12.15,j*4),V(k*19,6.5,j*26),V(k*28,3.4,j*15),V(k*13,0,j*12),V(k*4.7,1.65,j*17))
 }
-const nave=routes
+const nave=routes.map(p=>p.multiply(V(width,scaleY,width)))
 export function controller(level,style,{wall,cast,near,motion,fire,log,arena,warmup=false,difficulty}){
  const routes=arena?.routes?.map(p=>V(...p))||nave
  const nearest=q=>routes.reduce((a,b)=>q.distanceToSquared(a)<q.distanceToSquared(b)?a:b)
@@ -54,8 +55,9 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  predict=mix(5);skill=mix(6);learn=mix(7)
  }
  tune()
- const [persona,range,aggro,air,cover,patience,trick]=styles[style]
- const habits={dodge:0,high:0,jump:0,rush:0,trigger:0,spacing:14,spawnBoost:0}
+ const [persona,baseRange,aggro,air,cover,patience,trick]=styles[style]
+ const range=baseRange+12
+ const habits={dodge:0,high:0,jump:0,rush:0,trigger:0,spacing:26,spawnBoost:0}
  const heat=new Map(),avoid=new Map()
  let mood=0,streak=0,life=0,spawnAt=0,wrong=0
  const learnFrom=(key,value)=>habits[key]+=(value-habits[key])*learn
@@ -93,7 +95,7 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  }
  function hear(kind,p,a,t){
  if(a.dead)return
- const distance=a.p.distanceTo(p),radius={shot:49,boost:36,land:19,spawn:70}[kind]
+ const distance=a.p.distanceTo(p),radius={shot:72,boost:50,land:19,spawn:70}[kind]
  if(distance>radius)return
  const fuzz=(.8+distance*.14)*(1.25-skill*.48)
  const q=p.clone().add(V(rand(-fuzz,fuzz),rand(-.4,.4),rand(-fuzz,fuzz)))
@@ -106,7 +108,7 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  function perceive(a,b,t,eye){
  if(t>=nextSense){
  nextSense=t+1/30-.001
- const p=b.p.clone();p.y+=.96
+ const p=b.p.clone();p.y+=.96*player
  const d=p.clone().sub(eye),r=d.length();d.normalize()
  const focus=d.dot(view)
  const visible=!b.dead&&r<58&&focus>-.14&&!cast(eye,d,r-.24,true)
@@ -138,7 +140,7 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  observed=s.t
  const flying=!s.ground&&s.p.y>4
  flightBias+=(Number(flying)-flightBias)*elapsed*(flying?1.45:.68)
- if(flying)flightHeight+=(s.p.y-.96-flightHeight)*elapsed*1.9
+ if(flying)flightHeight+=(s.p.y-.96*player-flightHeight)*elapsed*1.9
  s.v=fresh?V():s.p.clone().sub(last.p).multiplyScalar(1/(s.t-last.t)).clampLength(0,35)
  if(!fresh)s.v.lerp(last.v,.16)
  if(fresh){
@@ -199,7 +201,7 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  const high=style===3&&a.p.y<5&&t>=nextBoost
  const blocked=!!coverSpot
  const pick=[
- ['rush',r>range+2&&!loading?bold*.72+(vulnerable?1.7:0)+(r>20?.55:0):0],
+ ['rush',r>range+2&&!loading?bold*.72+(vulnerable?1.7:0)+(r>range+6?.55:0):0],
  ['break',loading?1.43+cover:0],
  ['bait',!loading&&!vulnerable&&r>6?trick+.5+habits.trigger*.57:0],
  ['perch',high?1.35:0],
@@ -224,16 +226,16 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  if(task==='rush'&&Math.random()<trick*.22)hesitate=t+rand(.09,.17)
  log('plan',task)
  }
- // Solve the high ballistic arc for a 30 unit/s impulse. The same surface
+ // Solve the high ballistic arc for a 33 unit/s impulse. The same surface
  // check and collision solver used by the player have final say.
  function arc(a,eye,dest){
  const dir=dest.clone().sub(a.p),h=dir.y;dir.y=0
- const r=dir.length(),disc=900**2-32*(32*r*r+1800*h)
+ const r=dir.length(),disc=launchSpeed**4-32*(32*r*r+2*launchSpeed**2*h)
  if(disc<0||r<.1)return null
- const tangent=(900+Math.sqrt(disc))/(32*r)
+ const tangent=(launchSpeed**2+Math.sqrt(disc))/(32*r)
  dir.normalize();dir.y=tangent;dir.normalize()
  for(let j=1;j<=5;j++){
- const dt=j*.095,q=eye.clone().addScaledVector(dir,30*dt)
+ const dt=j*.095,q=eye.clone().addScaledVector(dir,launchSpeed*dt)
  q.y-=16*dt*dt
  const ray=q.sub(eye),len=ray.length()
  if(wall(eye,ray.normalize())<len-.15)return null
@@ -261,7 +263,7 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  if(radial)radial.y=0
  const radius=radial?.length()??Infinity
  if(radial)radial.normalize()
- const attack=seen&&r<24
+ const attack=seen&&r<50
  if(attack&&(t>=until||["listen","intercept","ambush","search"].includes(task))){
  coverSpot=findCover(eye,last.p)
  decide(a,t,eye,r)
@@ -294,10 +296,10 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  let score=-Infinity
  for(const turn of [-1.26,-.68,.68,1.26]){
  const v=axis.clone().applyAxisAngle(up,turn)
- const space=Math.min(wall(eye,v)-.7,7)
+ const space=Math.min(wall(eye,v)-.7,12)
  if(space<2)continue
  const q=eye.clone().addScaledVector(v,space),ray=goal.clone().sub(q),len=ray.length()
- const value=(wall(q,ray.normalize())>len-.2?8:0)+space-len*.42
+ const value=(wall(q,ray.normalize())>len-.2?8:0)+space-Math.abs(len-range)*.52
  if(value>score){score=value;flank=q}
  }
  flankEnd=t+.48
@@ -310,9 +312,11 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  wish.copy(delta)
  if(task==='ambush')wish.setScalar(0)
  else if(attack&&task!=='perch'&&!(coverSpot&&goal.equals(coverSpot))){
- const target=range+(task==='break'?2:task==='rush'&&ready>t?-2:0)
+ // A clear long angle is worth keeping until the rival breaks sight.
+ const lane=radius>28&&radius<46&&task!=='rush'&&ready<t
+ const target=(lane?Math.min(39,radius+4.2):range)+(task==='break'?2:task==='rush'&&ready>t?-2:0)
  const closing=a.v.dot(radial)
- let forward=clamp((radius-target)*.29-.024*closing+.14,-1.55,1.1)
+ let forward=clamp((radius-target)*.19-.038*closing+.14,-1.55,1.1)
  if(task==='reverse')forward=-1.2
  if(task==='bait'&&t<peek)forward-=.35
  wish.copy(radial).multiplyScalar(forward).addScaledVector(strafe.set(-radial.z,0,radial.x),side)
@@ -347,9 +351,9 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  else wish.copy(steer.normalize())
  }else landing=null
  // Break out tangentially if either duelist closes too fast.
- if(radius<11.8){
+ if(radius<range*.68){
  landing=null
- const peel=clamp((12.6-radius)*.35,.28,2.3)
+ const peel=clamp((range*.74-radius)*.35,.28,2.3)
  wish.set(-radial.z,0,radial.x).multiplyScalar(side).addScaledVector(radial,-peel).normalize()
  if(wall(eye,wish)<2.5){
  const other=V(radial.z,0,-radial.x).multiplyScalar(side).addScaledVector(radial,-peel*.42).normalize()
@@ -365,14 +369,14 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  nextDive=diveUntil+rand(4,7)+air*3
  }
  if(t<diveUntil&&!stuck)return
- const height=clamp(flightHeight-1.6+air*2+1.65*Math.sin((t-life)*1.86),5,16)
+ const height=clamp(flightHeight+(radius<range*.8?6:.45)+air*2+1.65*Math.sin((t-life)*1.86),6,22)
  if(!commit&&a.boost<=0&&t>life+.28&&
     (a.ground||a.v.y< -3&&a.p.y<height-1)&&a.p.y<height+1&&
     !(coverSpot&&goal.equals(coverSpot)&&t<peek)){
  const room=wall(eye,ceiling)-.52
  if(room>3.6){
- const rise=Math.min(room,clamp(height+3.2-a.p.y,4,12.8))
- const vertical=Math.sqrt(64*rise)/30
+ const rise=Math.min(room,clamp(height+3.2-a.p.y,4,16))
+ const vertical=Math.sqrt(64*rise)/launchSpeed
  lift.copy(wish)
  if(lift.lengthSq()<.01)lift.set(-view.z,0,view.x)
  lift.setLength(-Math.sqrt(1-vertical*vertical));lift.y=-vertical
@@ -386,9 +390,9 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  }
  return
  }
- const high=rise>2.8&&dist<25&&radius>13&&(!attack||task==='perch')
+ const high=rise>2.8&&dist<25&&radius>19&&(!attack||task==='perch')
  if(a.boost<=0&&t>nextBoost&&(a.ground||!airChain&&a.v.y<3&&skill>.45&&a.p.y<15&&!landing)&&!commit&&t>life+.28){
- const vertical=task==='vault'||high||stuck>=2||obstruction<2.4&&a.ground||(task==='peek'||task==='bait')&&t>=peek&&peekHigh
+ const vertical=radius<range*.75&&a.ground&&wall(eye,wish)>6||task==='vault'||high||stuck>=2||obstruction<2.4&&a.ground||(task==='peek'||task==='bait')&&t>=peek&&peekHigh
  const dodge=attack&&a.p.y<12&&(task==='break'||ready>t)&&Math.random()<skill*air*air*.33
  if(vertical||dodge){
  if(wall(eye,ceiling)<4.12)return
@@ -437,12 +441,12 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  if(!last.ground)pred.y-=16*lead*lead
  // A finite difference measures velocity slightly before the sample.
  // Forecast gravity from there, allowing for the turn and trigger delay.
- if(arc)pred.y=Math.max(.96,pred.y-.74*lead)
+ if(arc)pred.y=Math.max(.96*player,pred.y-.74*lead)
  const r=eye.distanceTo(last.p)
  if(aerial&&!a.ground&&!last.ground)pred.y+=.4*Math.max(0,.9-pred.y)
  const lateral=last.v.x**2+last.v.z**2
  const noiseScale=arc ? .54+.42*clamp(1-lateral/9,0,1) : aerial ? (a.ground ? .88 : .94) : 1
- const error=spread*noiseScale*(.42+r*.037+last.v.length()*.031)*(1+Math.abs(mood)*.09)
+ const error=spread*noiseScale*(.42+r*.026+last.v.length()*.031)*(1+Math.abs(mood)*.09)
  pred.addScaledVector(drift,error)
  if(ready>t-.16)pred.addScaledVector(temp.set(-view.z,0,view.x),habits.dodge*.82)
  pred.y+=habits.jump*.16+habits.spawnBoost*.1
@@ -477,7 +481,7 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  return
  }
  a.lock=0
- if(!visible||last.safe||last.p.distanceTo(eye)>23||a.cd>0||launch)return
+ if(!visible||last.safe||last.p.distanceTo(eye)>48||a.cd>0||launch)return
  const wait=t-draw
  const limit=(arc ? 1.5 : 1)*(.23+spread*.6+Math.min(.54,Math.max(0,wait-.2)*.65))*(1.18-patience*.32)/Math.max(3,eye.distanceTo(pred))
  const snap=flick&&skill>.45&&error<limit*1.85&&style===5
@@ -488,7 +492,7 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  }
  }
  function tick(a,b,t,dt){
- const eye=a.p.clone();eye.y+=1.255-a.step
+ const eye=a.p.clone();eye.y+=1.255*player-a.step
  perceive(a,b,t,eye)
  if(t>=nextPlan){nextPlan=t+1/14;plan(a,t,eye)}
  a.target=seen?b:null

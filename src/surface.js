@@ -39,10 +39,10 @@ function load(id){
 }
 export function support(p,base,step,clearance){
  const y=Math.min(clearance,p.y+step+.002)
- if(!arenaId.value&&y>=19.08&&p.x*p.x+(Math.abs(p.z)-18)**2<=7.1)base=Math.max(base,19.08)
+ if(!arenaId.value&&y>=19.08*1.6&&p.x*p.x+(Math.abs(p.z)-18*1.4)**2<=7.1*1.4**2)base=Math.max(base,19.08*1.6)
  stamp++
  const {cells,min,max,seen}=grid
- const x0=p.x-.185,z0=p.z-.185,x1=p.x+.185,z1=p.z+.185,minY=p.y-.68
+ const x0=p.x-.157,z0=p.z-.157,x1=p.x+.157,z1=p.z+.157,minY=p.y-.68
  for(let ix=Math.floor(x0);ix<=x1;ix++)for(let iz=Math.floor(z0);iz<=z1;iz++){
  const cell=cells.get(ix*128+iz)
  if(!cell)continue
@@ -54,7 +54,7 @@ export function support(p,base,step,clearance){
  if(Math.max(a.x,b.x,c.x)<x0||Math.min(a.x,b.x,c.x)>x1||
  Math.max(a.z,b.z,c.z)<z0||Math.min(a.z,b.z,c.z)>z1)continue
  for(let j=0;j<9&&base<max[id];j++){
- ray.set(temp.set(p.x+((j%3)-1)*.185,y,p.z+(Math.floor(j/3)-1)*.185),down)
+ ray.set(temp.set(p.x+((j%3)-1)*.157,y,p.z+(Math.floor(j/3)-1)*.157),down)
  if(ray.intersectTriangle(a,b,c,false,hit)&&hit.y>base)base=hit.y
  }
  }
