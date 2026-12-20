@@ -14,7 +14,7 @@ export function indexStone(){
  const points=Array.from({length:attr.count},(_,i)=>V().fromBufferAttribute(attr,i))
  for(let i=0;i<idx.length;i+=3){
  let a=points[idx[i]],b=points[idx[i+1]],c=points[idx[i+2]]
- let tri={a,b,c,visit:0,max:Math.max(a.y,b.y,c.y),min:Math.min(a.y,b.y,c.y)}
+ let tri={a,b,c,kind:m.material.userData.kind,visit:0,max:Math.max(a.y,b.y,c.y),min:Math.min(a.y,b.y,c.y)}
  for(let x=Math.floor(Math.min(a.x,b.x,c.x));x<=Math.max(a.x,b.x,c.x);x++)
  for(let z=Math.floor(Math.min(a.z,b.z,c.z));z<=Math.max(a.z,b.z,c.z);z++){
  let k=key(x,z)
@@ -73,22 +73,21 @@ export function castStone(p,d,range){
  if(!face)return null
  let n=V().subVectors(face.b,face.a).cross(temp.subVectors(face.c,face.a)).normalize()
  if(n.dot(d)>0)n.negate()
- return {point:p.clone().addScaledVector(d,best),normal:n}
+ return {point:p.clone().addScaledVector(d,best),normal:n,kind:face.kind}
 }
 export function near(p,d){return !!castStone(p,d,35)}
 
 
 // Local triangle soup for projecting stains without visiting the whole arena.
-export function patch(p,r,n){
+export function patch(p,r,n,visit){
  stamp++
- let pos=[],ab=V(),ac=V()
+ let ab=V(),ac=V()
  for(let x=Math.floor(p.x-r);x<=p.x+r;x++)
  for(let z=Math.floor(p.z-r);z<=p.z+r;z++)
  for(let t of grid.get(key(x,z))||[]){
  if(t.visit===stamp||t.max<p.y-r||t.min>p.y+r)continue
  t.visit=stamp
  if(ab.subVectors(t.b,t.a).cross(ac.subVectors(t.c,t.a)).normalize().dot(n)<.5)continue
- for(let v of [t.a,t.b,t.c])pos.push(v.x,v.y,v.z)
+ visit(t.a,t.b,t.c)
  }
- return pos
 }

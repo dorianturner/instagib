@@ -67,9 +67,41 @@ export function crossbow(){
  const rim=new T.DirectionalLight(0x84caff,1.75);rim.position.set(2,2,-4);hand.add(rim)
  for(const {arm} of arms)batch(arm)
  batch(fixed);g.scale.setScalar(.8)
+ const runeMat=new T.MeshBasicMaterial({color:0xffc568})
+ const sigils=group(g)
+ for(const k of [-1,1]){
+ for(let j=0;j<5;j++){
+ const x=k*(.17+.076*j)
+ for(const sign of [-1,1])box(sigils,runeMat,x+sign*.008,.083,-.491+j*.014,.008,.012,.044).rotation.y=sign*.51
+ }
+ for(let j=0;j<3;j++)box(sigils,runeMat,.047*k,.101,.07+j*.088,.039,.006,.018).rotation.y=k*.46
+ }
+ batch(sigils)
+ const sparks=new T.BufferGeometry(),seeds=[]
+ for(let i=0;i<88;i++)seeds.push(Math.random(),Math.random(),Math.random())
+ sparks.setAttribute('position',new T.Float32BufferAttribute(seeds,3))
+ const time={value:0},heat={value:0},mode={value:0}
+ const motes=new T.Points(sparks,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{time,heat,mode},
+ vertexShader:`uniform float time,heat,mode;varying vec4 tint;
+ void main(){
+ float a=fract(time*1.75+position.y);
+ float k=position.x>.5?1.:-1.;
+ vec3 p=vec3(k*(.14+position.z*.39+a*.16),.06+a*a*.42,-.43+.2*position.x);
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+ bool smoke=mode>=7.&&position.z>.7;
+ gl_PointSize=(smoke?14.:2.7)*(1.-a);
+ tint=vec4(mode<0.?vec3(1.,.01,.035):smoke?vec3(.08,.04,.03):mix(vec3(1.,.25,.04),vec3(1.,.91,.61),position.z),heat*(1.-a)*(smoke?.23:.86));
+ }`,fragmentShader:`varying vec4 tint;void main(){gl_FragColor=vec4(tint.rgb,tint.a*(1.-smoothstep(.08,.5,length(gl_PointCoord-.5))));}`}))
+ motes.frustumCulled=false;g.add(motes)
+ const crest=group(g)
+ for(let k of [-1,1]){
+ ring(crest,runeMat,k*.151,.04,-.383,.086,.003,false)
+ for(let j=0;j<3;j++)box(crest,runeMat,k*(.46+.046*j),.13,-.338+j*.022,.006,.18-.032*j,.008).rotation.z=-k*.54
+ }
+ batch(crest)
  const pin=box(g,gold,0,.106,.374,.105,.052,.046)
  const tipPos=V(),nock=V()
- return {g,bolt,strings,update(cd,kick,bob,side,speed,turn){
+ return {g,bolt,strings,update(cd,kick,bob,side,speed,turn,style,level,age,perfect,low){
  // Dip, release, spin about the weapon’s own lateral axis, then absorb the catch.
  let t=clamp(.54-cd,0,.54),draw=T.MathUtils.smoothstep(t,.075,.445)
  let slide=T.MathUtils.smoothstep(t,.26,.515)
@@ -82,19 +114,39 @@ export function crossbow(){
  const settle=sin(TAU*catchPhase)*(1-catchPhase)**2
  const spin=TAU*u-.11*dip+.16*settle
  // Throw out to the right so the riser clears the reticle even at half-turn.
- const reach=lift*(2-lift)
- g.position.set(.184+side*.014+.59*reach,-.342+bob-.04*speed+.708*lift-.055*dip-.14*settle,-1.008+kick*.095-.08*speed-.55*lift)
+ const reach=1-(1-lift)**4
+ g.position.set(.184+side*.014+.72*reach,-.342+bob-.04*speed+.67*lift-.48*(reach-lift)-.055*dip-.14*settle,-1.008+kick*.095-.08*speed-.55*lift)
  g.rotation.set(.073+kick*.112-.08*speed,.168+.65*lift,-.063-side*.045-.105*sin(draw*pi)-.19*lift)
- g.rotateX(spin)
- flash.material.opacity=kick**3*.84;key.intensity=2.18+kick**3*6
- bolt.visible=t>.26;bolt.position.set(.095*(1-slide),.117*(1-slide),.19*(1-slide))
+ const split=style===6?lift*lift:0
+ const strike=style===4?Math.sin(4*pi*u)*lift:0
+ if(style===0){g.rotateX(spin);g.position.x+=.12*reach}
+ if(style===1){g.rotateZ(spin);g.rotation.y+=.41*lift}
+ if(style===2){g.position.y-=.31*lift;g.rotation.z+=.82*lift;g.rotation.y-=1.08*lift}
+ if(style===3){g.rotateZ(spin);g.rotateX(-spin)}
+ if(style===4){g.position.y-=.79*lift+.097*strike;g.position.x-=.31*reach;g.rotation.x+=.45*strike;g.rotation.y-=.87*lift}
+ if(style===5){g.rotateY(spin);g.rotation.z-=1.12*lift;g.position.y-=.32*lift}
+ if(style===6){g.position.y-=.34*lift;g.rotateY(.74*lift)}
+ // Stagger the return of the stock, limbs, latch and bolt.
+ fixed.position.y=-.16*split;fixed.rotation.x=.25*split
+ sigils.position.y=.14*split
+ pin.position.x=-.23*split
+ time.value=age;mode.value=level
+ heat.value=Math.max(level>=3?.48:0,style===4||style===5||style===2?lift:0,kick*.76)
+ mode.value=style===5&&lift>.1?-1:level
+ motes.visible=heat.value>.01&&!low
+ crest.visible=level>=15||style===2&&lift>.2
+ runeMat.color.setHex(level>=10?0xfff5ca:level>=5?0xff253a:level>=2?0xff6630:0xffce80)
+ runeMat.color.multiplyScalar(.05+.25*draw+(cd<=0?.86:0)+lift*.81)
+ flash.material.color.setHex(perfect?0xffffff:level>=5?0xff301c:0xffae50)
+ flash.material.opacity=kick**3*(perfect?1.55:.84)+Math.abs(strike)*.53;key.intensity=2.18+kick**3*6
+ bolt.visible=t>.26;bolt.position.set(.095*(1-slide),.117*(1-slide)+.35*split,.19*(1-slide)+.2*split)
  bolt.rotation.z=(1-slide)*.85
  pin.position.y=.077+.032*T.MathUtils.smoothstep(t,.423,.49)
  pin.rotation.x=.72*(1-draw)
  nock.set(0,.122+.035*vibration,-.4+.74*draw+.09*vibration)
  for(const {arm,k} of arms){
  arm.rotation.y=k*flex
- arm.position.set(.44*sin(k*flex),0,.44*(cos(flex)-1))
+ arm.position.set(.44*sin(k*flex)+k*.25*split,.085*split,.44*(cos(flex)-1)-.19*split)
  }
  for(let {m,tip,arm} of strings){
  tipPos.copy(tip).applyQuaternion(arm.quaternion).add(arm.position)
@@ -203,12 +255,12 @@ export function knight(i){
  return {g,legs,body,helmet,horns,weapon,bolt,trim,targets:parts.flatMap(part=>part.children.filter(m=>m.isMesh)),mark,light,shade:shadow(scene,0,0,2.9),i}
 }
 const beams=[],bits=[]
-export function trace(a,b,own){
+export function trace(a,b,own,head=false,level=0){
  for(let pass=0;pass<2;pass++){
  let m=beams.find(o=>!o.visible)
  if(!m){m=mesh(scene,line,new T.MeshBasicMaterial({transparent:true,depthWrite:false}));beams.push(m)}
- m.visible=true;m.material.color.set(pass?(own?0xff9e32:0xf8194d):0xfff4d4)
- m.life=m.max=own?.22:.32;m.amp=pass?.36:1;m.material.opacity=m.amp;join(m,a,b,pass?.067:.022)
+ m.visible=true;m.material.color.set(pass?(head?0xff0032:own?level>=10?0xffe38a:0xff9e32:0xf8194d):head?0xffe5eb:0xfff4d4)
+ m.life=m.max=(pass?.21:.116)+Math.min(level,10)*.006;m.amp=pass?.36:1;m.material.opacity=m.amp;join(m,a,b,pass?.067:.022)
  }
 }
 const fragment=new T.OctahedronGeometry(.88)
@@ -231,10 +283,10 @@ const waves=Array.from({length:6},()=>{
  m.visible=false;return m
 })
 let front=0
-export function wave(p,r,color,flat=false){
+export function wave(p,r,color,flat=false,tilt=0){
  let m=waves[front++%waves.length];m.position.copy(p)
  if(flat){m.rotation.set(-pi/2,0,0);m.position.y+=.07}
- else m.quaternion.copy(cam.quaternion)
+ else{m.quaternion.copy(cam.quaternion);if(tilt){m.rotateZ(tilt*.77);m.rotateX(1.07)}}
  m.radius=r;m.visible=true;m.life=0;m.material.opacity=.9;m.material.color.set(color);m.scale.setScalar(.001)
 }
 export function animate(dt){
@@ -243,7 +295,7 @@ export function animate(dt){
  let t=clamp(m.life,0,1);m.visible=t<1;m.material.opacity=.86*(1-t)**2
  m.scale.setScalar(m.radius*t*(2-t))
  }
- if(blast.visible){life.value+=dt;flare.material.opacity=1.75*Math.exp(-life.value*11);blast.visible=life.value<1.36}
+ if(blast.visible){life.value+=dt;ghost.visible=ghost.visible&&life.value<.32;flare.material.opacity=1.75*Math.exp(-life.value*11);blast.visible=life.value<1.36}
  for(let m of beams)if(m.visible){m.life-=dt;m.visible=m.life>0;m.material.opacity=m.amp*m.life/m.max}
  chips.count=0;for(let m of bits)if(m.visible){m.life-=dt;m.visible=m.life>0;m.v.y-=24*dt;m.position.addScaledVector(m.v,dt);m.rotation.x+=dt*7;m.rotation.z+=dt*11;let s=Math.max(.001,m.size*m.life/m.max);m.scale.set(s,s*2.8,s);m.updateMatrix();chips.setMatrixAt(chips.count,m.matrix);chips.setColorAt(chips.count++,m.material.color)}
  chips.visible=chips.count>0
@@ -251,7 +303,8 @@ export function animate(dt){
 }
 
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-const blast=group(),life={value:9},drive={value:V()}
+const blast=group(),life={value:9},drive={value:V()},baseY={value:-1}
+let sparksGPU,ghost
 blast.visible=false
 function prepare(body,legs){
  const pieces=[]
@@ -273,6 +326,12 @@ function prepare(body,legs){
  let p=geo.boundingSphere.center
  add(geo,p,V().randomDirection().multiplyScalar(3+Math.random()*6).addScaledVector(p,4).add(V(0,4,0)),m.material.color.clone().multiplyScalar(2.5))
  }
+ const soul=mesh(blast,mergeGeometries(pieces),new T.ShaderMaterial({
+ transparent:true,blending:T.AdditiveBlending,depthWrite:false,uniforms:{t:life},
+ vertexShader:`uniform float t;void main(){float k=smoothstep(.13,.32,t);vec3 p=position*(1.-k);
+ p.x+=.023*sin(p.y*23.+t*15.);p.y+=t*.68;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+ fragmentShader:`uniform float t;void main(){gl_FragColor=vec4(.65,.91,1.,.34*(1.-smoothstep(.10,.32,t)));}`}))
+ soul.frustumCulled=false;ghost=soul
  const shard=new T.OctahedronGeometry(1)
  for(let j=0;j<230;j++){
  let d=V().randomDirection(),p=d.clone().multiplyScalar(.16),size=(.022+Math.random()*.096)*(j%4===2?1:1.55)
@@ -280,12 +339,20 @@ function prepare(body,legs){
  add(geo,p,d.multiplyScalar(3+(j%4===2?14:17)*Math.random()).add(V(0,3,0)),new T.Color([0x98072b,0xff1746,0xffb342,0x400b23][j%4]))
  }
  let m=mesh(blast,mergeGeometries(pieces),new T.ShaderMaterial({
- uniforms:{t:life,drive},vertexShader:`attribute vec3 pivot,impulse,tint;uniform float t;uniform vec3 drive;varying vec3 v;
+ uniforms:{t:life,drive,baseY},vertexShader:`attribute vec3 pivot,impulse,tint;uniform float t,baseY;uniform vec3 drive;varying vec3 v;
  void main(){
- float a=t*(impulse.x+10.);vec3 p=(position-pivot)*(1.-smoothstep(.55,1.18,t));
+ float a=min(t,.9)*(impulse.x+10.);vec3 p=(position-pivot)*(1.-smoothstep(.9,1.34,t));
  p.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xy;
  p.yz=mat2(cos(1.4*a),sin(1.4*a),-sin(1.4*a),cos(1.4*a))*p.yz;
- p+=pivot+(impulse+drive*(.6+.35*sin(impulse.x)))*(1.-exp(-1.75*t))*.57;p.y-=8.*t*t;
+ vec3 force=drive*(.6+.35*sin(impulse.x));
+ if(pivot.y>.31)force*=1.34;
+ p+=pivot+(impulse+force)*(1.-exp(-1.75*t))*.57;p.y-=11.*t*t;
+ if(p.y<baseY){
+ float vy=impulse.y+drive.y*.6;
+ float land=(vy+sqrt(max(0.,vy*vy+44.*(pivot.y-baseY))))/22.;
+ float b=max(0.,t-land);
+ p.y=baseY+.03+abs(sin(b*14.))*exp(-b*6.)*.55;
+ }
  v=tint+vec3(1.,.23,.03)*exp(-t*8.);
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
  fragmentShader:`varying vec3 v;void main(){gl_FragColor=vec4(v,1.);
@@ -312,11 +379,15 @@ function prepare(body,legs){
  gl_PointSize=clamp((30.+seed*84.)/max(1.,-q.z),1.,19.)*alpha;}`,
  fragmentShader:`varying vec4 col;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(col.rgb,col.a*(1.-smoothstep(.05,.5,d)));}`
  }))
- sparks.frustumCulled=false;blast.add(sparks)
+ sparksGPU=sparks;sparks.frustumCulled=false;blast.add(sparks)
 }
 const flare=glow(blast,0xff9340,0,0,0,7)
-export function explode(p,yaw,d){
- if(d)drive.value.copy(d).applyAxisAngle(up,-yaw).multiplyScalar(11);else drive.value.setScalar(0)
+export function explode(p,yaw,d,floor=0,fast=false,low=false,head=false){
+ baseY.value=floor-p.y
+ ghost.visible=!low
+ sparksGPU.geometry.setDrawRange(0,low?900:3000)
+ if(d)drive.value.copy(d).applyAxisAngle(up,-yaw).multiplyScalar(fast?19:12);else drive.value.setScalar(0)
+ if(head)drive.value.y+=3
  life.value=0;blast.visible=true;blast.position.copy(p);blast.rotation.y=yaw
 }
 

@@ -1,3 +1,6 @@
+import {particles,resetFX,wake,foot,impact,burst,runnels} from './effects'
+import {bloody} from './impacts'
+import {title,medal} from './medals'
 import {arenas,validMap} from './arenas'
 import {controller,levels,styles} from './bot'
 import {network} from './network'
@@ -36,10 +39,31 @@ gl.autoClear=false
 gl.info.autoReset=false
 const bow=crossbow(),actors=[-1,0].map(i=>({i,p:V(),v:V(),forward:V(),model:i<0?null:knight(i)})),me=actors[0],bots=actors.slice(1)
 const tossDuration=.78
-let flourish=0,airUntil=0,airShot=0,shotSeq=0,predicted=0
+let styleId=0,manual=0,lowFX=false,perfect=false,revenge=false,heads=0,chain=0,glyphs=''
+let lastDust=-10,zoomAt=-10,nearAt=-10,nearSide=0,lastKill=-10,flourish=0,airUntil=0,airShot=0,shotSeq=0,predicted=0
 let online=false,duel=false,spawnPending=false,notice='',noticeUntil=0
 let brain,level=1,style=0,setupPending=true
 const net=network(networkEvent)
+const aimHistory=Array.from({length:48},()=>({t:-10,y:0,p:0}))
+const pending=new Map()
+let sample=0
+function snapshot(d,length,victim){
+ let flick=false
+ for(const h of aimHistory)if(age-h.t<=.15&&age>=h.t&&Math.hypot((yaw-h.y)*cos(pitch),pitch-h.p)>.56){flick=true;break}
+ let thread=false
+ if(victim&&length>6){
+ const ray=V()
+ for(const offset of [V(.19,0,0),V(-.19,0,0),V(0,.19,0),V(0,-.19,0)]){
+ ray.copy(offset).applyQuaternion(cam.quaternion).add(cam.position)
+ const wall=castStone(ray,d,length-.6)
+ if(wall&&wall.point.distanceTo(ray)>.6){thread=wall.point;break}
+ }
+ }
+ return {air:!me.ground,flying:!bots[0].ground,fast:me.v.length()>22,
+ distance:length,closeCall:age-nearAt<.7,thread,flick,quick:keys.ShiftLeft&&age-zoomAt<.24,
+ last:remaining<=3,winning:me.kills>=19||remaining<=3&&me.kills===bots[0].kills,
+ revenge,broken:bots[0].chain||0,shot:me.shots+1}
+}
 let marks=[],head=false
 // Cache the leaderboard until a statistic, rival or resolution changes.
 const boardLayer=document.createElement('canvas'),bc=boardLayer.getContext('2d')
@@ -76,7 +100,7 @@ function resize(){
 }
 function spawn(a,first=false){
  let pos=positions[a.i+1],best=-1
- a.impulse=0;a.blind=a.detour=0;a.route=null;if(!first)for(let q of positions){
+ a.tilt=a.squat=a.chain=a.turn=a.impulse=0;a.blind=a.detour=0;a.route=null;if(!first)for(let q of positions){
  let r=V(...q),other=actors.find(b=>b!==a&&!b.dead),score=Math.random()*7
  if(other){
  let delta=at(other).sub(r.clone().add(V(0,1.2,0))),len=delta.length()
@@ -101,6 +125,9 @@ function reset(){
  trim.color.setHex(styles[brain.style][7])
  // Rake the horns without changing their scale or the collision algorithm.
  horns.rotation.x=[0,-.43,-.75,.23,-.25,.48,-.58][brain.style]
+ resetFX();pending.clear();heads=chain=manual=0;revenge=perfect=false
+ lastDust=lastKill=nearAt=zoomAt=-10;glyphs=''
+ for(const h of aimHistory)h.t=-10
  flourish=airUntil=airShot=0;closeChat();feed.replaceChildren()
  spawnPending=false
  restart=land=rebirth=veil=0;fadeLights(10);ignite(-5);launch(V(),-5);victory=0;remaining=120;zoom=0;banner='';bannerUntil=0;clean();marks=[];age=kick=hit=flash=wind=streakTime=0;events=[];frames=[];done=false;keys={};animate(10)
@@ -116,7 +143,7 @@ function camera(){
 function enterDuel(pos,id){
  const a=id===net.id?me:bots[0]
  a.p.set(...pos);a.v.setScalar(0);a.forward.set(-a.p.x,0,-a.p.z).normalize()
- a.dead=0;a.safe=age+2;a.ground=true;a.step=0;a.grace=.08;a.boost=a.cd=a.impulse=0
+ a.dead=0;a.safe=age+2;a.ground=true;a.step=0;a.grace=.08;a.tilt=a.squat=a.turn=a.chain=a.boost=a.cd=a.impulse=0
  a.target=null;a.lock=0;a.jumped=a.launched=a.landed=false
  if(a===me){
  yaw=Math.atan2(pos[0],pos[2]);pitch=0;land=jump=fire=boost=walk=zoom=wind=kick=streak=rebirth=0
@@ -153,7 +180,7 @@ function networkEvent(m){
  }
  if(m.op==='spawn'){
  enterDuel(m.p,m.id)
- if(m.id===net.id)veil=1
+ if(m.id===net.id){veil=1;sound('revive')}
  return
  }
  if(m.op==='shot'){
@@ -162,15 +189,19 @@ function networkEvent(m){
  a.safe=age
  if(!own){
  a.shots++
- trace(p.clone().addScaledVector(d,.54),point,false)
+ const start=p.clone().addScaledVector(d,.54)
+ trace(start,point,false,m.hit===2,a.chain)
+ wake(start,point,m.hit===2,a.chain,false)
  flareAt(p,9,true);flareAt(point,m.hit?49:6)
  incoming(p,d,point,m.hit||m.shield)
- if(!m.hit&&!m.shield){lodge(p,d);shatter(point,false)}
+ if(!m.hit&&!m.shield)miss(p,d,castStone(p,d,110))
  }
+ const facts=own?pending.get(m.seq):null
+ if(own){pending.delete(m.seq);if(!m.hit)chain=heads=0}
  if(m.shield)wave(point,1.35,0x6affff)
  if(m.hit){
  victim.headHit=m.hit===2;victim.lowHit=m.hit===3
- kill(a,victim,d,point,own&&m.seq===predicted,own&&m.seq===airShot)
+ kill(a,victim,d,point,own&&m.seq===predicted,own&&m.seq===airShot,facts)
  }
  }
 }
@@ -195,7 +226,15 @@ function incoming(p,d,point,blocked){
  const pass=cam.worldToLocal(p.clone().addScaledVector(d,along))
  const proximity=1-pass.length()/2.4
  if(proximity<=0)return
+ nearAt=age;nearSide=pass.x<0?-1:1
  sound('flyby',clamp(pass.x*1.55,-.94,.94),proximity*(2-proximity))
+}
+function miss(p,d,h){
+ if(!h)return
+ const kind=bloody(h.point)
+ if(h.kind!=='water')lodge(p,d,h)
+ impact(h,kind)
+ if(h.kind!=='water'&&!lowFX)shatter(h.point,false)
 }
 function shoot(a,p,d){
  a.safe=age;const surface=castStone(p,d,110)
@@ -206,40 +245,65 @@ function shoot(a,p,d){
  }
  let own=a===me,point=victim?.model?victim.contact.clone():p.clone().addScaledVector(d,dist)
  let from=own?cam.localToWorld(V(.066,-.221,-1.36)):p.clone().addScaledVector(d,.54)
- trace(from,point,own);flareAt(from,own?4:9,true);flareAt(point,victim?49:6);wave(point,victim?3.3:.86,victim?0xff6231:0xffbd57)
+ const facts=own?snapshot(d,dist,victim):null
+ if(own)perfect=a.shots>0&&a.cd>=-.018
+ const skull=!!victim?.headHit&&age>=victim.safe
+ trace(from,point,own,skull,a.chain);wake(from,point,skull,a.chain,own&&perfect);flareAt(from,own?4:9,true);flareAt(point,victim?49:6);wave(point,victim?3.3:.86,victim?0xff6231:0xffbd57)
  if(own){flourish=0;a.cd=.54;kick=1;fire=0;sound('shot')}
  else{a.cd=.54;incoming(p,d,point,victim)}
  if(own&&!duel)brain.hear('shot',p,bots[0],age)
  a.shots++
  if(duel){
  const seq=++shotSeq
+ pending.set(seq,facts);pending.delete(seq-12)
  if(!me.ground)airShot=seq
  if(victim&&age>=victim.safe){predicted=seq;sound(victim.headHit?'head':'hit')}
  net.send({op:'shot',seq,stamp:net.elapsed(),from:p.toArray(),point:point.toArray(),hit:victim?(victim.headHit?2:victim.lowHit?3:1):0})
- if(!victim){lodge(p,d,surface);shatter(point,false);sound('stone')}
+ if(!victim){miss(p,d,surface);sound('stone')}
  return
  }
+ if(own&&(!victim||age<victim.safe))chain=heads=0
  if(victim&&age<victim.safe){wave(point,1.35,0x6affff);log('shield',victim.i);shatter(point,false);return}log('shot',a.i,victim?.i??null,victim?.headHit)
- if(victim)kill(a,victim,d,point,false,own&&!me.ground)
- else {lodge(p,d,surface);shatter(point,false);if(own)sound("stone")}
+ if(victim)kill(a,victim,d,point,false,own&&!me.ground,facts)
+ else {miss(p,d,surface);if(own)sound("stone")}
 }
-function kill(a,victim,d,point,played=false,air=false){
+function kill(a,victim,d,point,played=false,air=false,facts=null){
  const own=a===me
  if(!duel)brain.result(!own,bots[0],age)
  if(own&&!played)sound(victim.headHit?'head':'hit')
- splatter(at(victim),d);victim.dead=respawnDelay;victim.deaths++;a.kills++
+ splatter(at(victim),d,runnels);a.chain=(a.chain||0)+1;victim.dead=respawnDelay;victim.deaths++;a.kills++
  if(own){
  const centre=at(victim)
- explode(centre,victim.model.g.rotation.y,d)
+ const info=facts||snapshot(d,point.distanceTo(cam.position),victim)
+ lastKill=age
+ head=victim.headHit;heads=head?heads+1:0;chain++
+ const award=medal({...info,head,heads,low:victim.lowHit,chain,perfect:a.kills===20&&!a.deaths})
+ banner=award.name;glyphs=award.glyphs;bannerUntil=age+1.32
+ revenge=false
+ if(award.style>=0&&info.shot>=me.shots){
+ styleId=award.style;flourish=tossDuration
+ }
+ const ground=burst(centre,d,head,victim.lowHit,info.fast)
+ explode(centre,victim.model.g.rotation.y,d,ground,info.fast,lowFX,head)
+ if(info.flying)wave(centre,2.8,0xff7850,true)
+ if(info.closeCall||info.broken>=5)wave(centre,4,0xff244b)
+ if(info.thread)shatter(info.thread,false)
+ if(info.thread||info.quick||info.distance>=32)wave(point,2.1,0xc4ebff)
+ if(info.air&&info.flying){
+ wave(centre,3.3,0xffce61,false,1)
+ wave(centre,3.3,0xffce61,false,-1)
+ }
+ if(info.distance<4){shatter(point,true);wave(point,1.8,0xff2432)}
+ if(info.last||chain>=3)wave(point,3.7,0xffd886)
  flareAt(centre,air?96:68)
  if(air){
- airUntil=age+1.06;flourish=tossDuration
+ airUntil=age+1.06
  wave(centre,4.2,0xffda78,true);wave(centre,2.6,0x97eaff)
  log('airKill')
  }
  }else shatter(at(victim),true)
- if(own){head=victim.headHit;banner=head?'Headshot':victim.lowHit?'Crotch shot':'';bannerUntil=age+1.35;log('kill',banner);marks.push({p:point.clone(),age,head});if(marks.length>5)marks.shift();hit=.69;ignite(age);streak++;streakTime=2.15;log('combo',streak)}
- if(victim===me){flash=.51;sound('death')}
+ if(own){log('kill',banner);marks.push({p:point.clone(),age,head});if(marks.length>5)marks.shift();hit=.69;ignite(age);streak++;streakTime=2.15;log('combo',streak)}
+ if(victim===me){chain=heads=0;revenge=true;flash=.51;sound('death')}
  if(a.kills>=20&&!duel){
  victory=1.35;return
  }
@@ -258,11 +322,12 @@ function tick(dt){
  if(restart>0){restart-=dt;veil=1-restart/.15;if(restart<=0){reset();veil=1}return}
  flourish=Math.max(0,flourish-dt);settleBolts(dt)
  fadeLights(dt);land=Math.max(0,land-dt)
- if(victory>0){victory-=dt;flash=Math.max(0,flash-dt);age+=dt;zoom*=Math.exp(-dt*7);animate(dt);hit=Math.max(0,hit-dt);kick=Math.max(0,kick-6*dt);if(victory<=0)finish();return}
+ if(victory>0){victory-=dt;me.cd-=dt;flash=Math.max(0,flash-dt);age+=dt;zoom*=Math.exp(-dt*7);animate(age-lastKill<1.5?dt*.48:dt);hit=Math.max(0,hit-dt);kick=Math.max(0,kick-6*dt);if(victory<=0)finish();return}
  if(!rebirth&&!spawnPending)veil=Math.max(0,veil-dt*3.25)
  if(duel&&net.elapsed()<0){jump=boost=fire=0;return}
  age+=dt;remaining=Math.max(0,120-(duel?net.elapsed()/1000:age))
  if(!duel&&remaining<.000001){remaining=0;victory=1.35;return}
+ const look=aimHistory[sample++%48];look.t=age;look.y=yaw;look.p=pitch
  zoom+=((keys.ShiftLeft&&!me.dead?1:0)-zoom)*(1-Math.exp(-dt*30))
  hit=Math.max(0,hit-dt);flash=Math.max(0,flash-dt);kick=Math.max(0,kick-dt*5.8);wind=Math.max(0,wind-dt*2.45);streakTime-=dt
  animate(dt)
@@ -275,7 +340,7 @@ function tick(dt){
  if(rebirth<=0){
  rebirth=0
  if(duel){net.send({op:'spawn'});spawnPending=true}
- else {spawn(me);zoom=0}
+ else {spawn(me);zoom=0;sound('revive')}
  }}
  }else{a.dead=Math.max(0,a.dead-dt);if(!a.dead)spawn(a)}
  continue
@@ -295,15 +360,16 @@ function tick(dt){
  }
  motion(a,wish,jump>0||keys.Space,bounce,dt)
  walk+=a.ground?Math.hypot(a.v.x,a.v.z)*dt:0
+ if(a.ground&&side*h<-.5&&!lowFX&&age-lastDust>.23){foot(a.p);lastDust=age}
  if(a.jumped){sound('jump');a.jumped=false;jump=0;log('jump')}
  if(a.launched){if(!duel)brain.hear('boost',a.p,bots[0],age);launch(a.p,age);wave(a.p,3,0xffaa46,true);flareAt(a.p,12);sound('boost');a.launched=false;wind=1;boost=0;log('boost')}
- if(a.landed){if(!duel)brain.hear('land',a.p,bots[0],age);land=.22;wave(a.p,1.9,0xd08f56,true);sound('land');a.landed=false}
+ if(a.landed){foot(a.p);if(!duel)brain.hear('land',a.p,bots[0],age);land=.22;wave(a.p,1.9,0xd08f56,true);sound('land');a.landed=false}
  if(fire>0&&a.cd<=0){camera();shoot(me,cam.position.clone(),cam.getWorldDirection(V()));if(done)return}
  }
  jump-=dt;boost-=dt;fire-=dt
 }
 function render(){
- const fov=76-40*zoom;if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
+ const fov=76-40*zoom-(victory>0&&age-lastKill<1.5?8*clamp((1.35-victory)*1.5,0,1):0);if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
  camera()
  for(let a of bots){
  let {g,body,legs,mark,shade,light}=a.model
@@ -316,8 +382,14 @@ function render(){
  const {weapon,helmet,bolt}=a.model
  const recoil=pose?clamp(a.cd/.54,0,1):0
  const flip=pose?.flip||0
- body.position.y=Math.abs(stride)*.081-(pose?.land||0)*.13
- body.rotation.z=pose?.lean||0
+ const elapsed=clamp(age-(a.poseAge??age),.001,.1)
+ const accel=clamp(((a.v.x-(a.oldX??a.v.x))*a.forward.z-(a.v.z-(a.oldZ??a.v.z))*a.forward.x)*.0014/elapsed,-.18,.18)
+ a.poseAge=age;a.oldX=a.v.x;a.oldZ=a.v.z
+ a.tilt+=(accel-a.tilt)*(1-Math.exp(-elapsed*22))
+ const squat=a.ground?Math.max(0,a.squat-elapsed*6):clamp(-a.v.y*.05,0,1)
+ a.squat=squat
+ body.position.y=Math.abs(stride)*.081-Math.max(squat,pose?.land||0)*.13
+ body.rotation.z=a.tilt+(pose?.lean||0)*.45
  body.rotation.y=-(pose?.lean||0)*.62
  helmet.rotation.y=-body.rotation.y
  helmet.rotation.x=-(pose?.pitch||0)*.68
@@ -327,15 +399,19 @@ function render(){
  weapon.rotation.z=-body.rotation.z
  bolt.visible=recoil<.44
  bolt.position.z=.07-.5*recoil
- if(pose&&!a.ground){legs[0].rotation.x=-.72;legs[1].rotation.x=-.35}
+ if(!a.ground){
+ const sweep=clamp(a.v.dot(a.forward)*.019,-.3,.36)
+ legs[0].rotation.x=-.57-sweep;legs[1].rotation.x=-.29-sweep
+ }
  mark.visible=age<a.safe||a.lock>0&&a.target===me;mark.material.color.set(age<a.safe?0x75ffff:0xffec9a)
  mark.quaternion.copy(g.quaternion).invert().multiply(cam.quaternion)
  mark.scale.setScalar(.62+Math.max(0,a.lock)*2)
- light.scale.setScalar(mark.visible?3.2:1.69)
+ light.material.color.setHex(a.chain>=10?0xffdb78:0xff1532)
+ light.scale.setScalar(mark.visible?3.2:1.69+Math.min(10,a.chain||0)*.13)
  shade.position.set(a.p.x,floor(a.p,0)+.022,a.p.z)
  }
  lightFrame(age);update(age)
- bow.update(me.cd,kick,Math.sin(walk*1.6)*.006-.03*Math.sin(land*14.28),side,clamp(me.v.length()/30,0,1),1-flourish/tossDuration)
+ bow.update(me.cd,kick,Math.sin(walk*1.6)*.006-.03*Math.sin(land*14.28),side,clamp(me.v.length()/30,0,1),1-flourish/tossDuration,styleId,streak,age,perfect,lowFX)
  gl.info.reset();gl.clear();gl.render(scene,cam)
  if(zoom<.999&&(!me.dead||me.dead>respawnDelay-.25)){
  bow.g.position.y-=zoom*.93+(me.dead?(respawnDelay-me.dead)*3:0)
@@ -371,13 +447,14 @@ function draw(){
  c.save()
  if(banner&&bannerUntil>age){
  let life=bannerUntil-age
- c.globalAlpha=Math.min(1,life*3);c.translate(0,-y*.48)
+ c.globalAlpha=Math.min(1,life*3);c.translate(0,-y*.49)
  let g=c.createLinearGradient(-197,0,197,0)
  g.addColorStop(0,'#16091d00');g.addColorStop(.5,'#210b14ef');g.addColorStop(1,'#16091d00')
  c.fillStyle=g;c.fillRect(-197,-24,394,48)
  c.fillStyle=head?'#ffdf83':'#ff9b75'
- for(let i of [-1,1]){c.fillRect(-106,i*23,212,1);c.fillText('◆',i*132,5)}
- c.font='27px BoltDigits,Georgia';c.fillText(banner,0,8)
+ for(let i of [-1,1]){c.fillRect(-106,i*23,212,1);c.fillText('◆',i*164,5)}
+ c.font='27px BoltDigits,Georgia';c.fillText(banner,0,8,294)
+ if(glyphs){c.font='16px Georgia';c.fillStyle='#ffdc99';c.fillText(glyphs,0,-29)}
  }
  c.restore()
  c.save();c.font='18px BoltDigits,Georgia'
@@ -389,7 +466,7 @@ function draw(){
  c.fillStyle='#ff9057';let w=116*(1-me.dead/respawnDelay);c.fillRect(-w,58,2*w,1)
  }
  else if(me.safe>age){c.fillStyle='#99ffff';c.fillText('◇  '+(me.safe-age).toFixed(1),0,62)}
- if(bots[0].dead){c.fillStyle='#ffa18d';c.fillText(names[1]+'   '+(bots[0].dead>.001?bots[0].dead.toFixed(1):'†'),0,-y+75)}
+ if(bots[0].dead&&(!banner||age>=bannerUntil||height>630)){c.fillStyle='#ffa18d';c.fillText(names[1]+'   '+(bots[0].dead>.001?bots[0].dead.toFixed(1):'†'),0,-y+75)}
  c.restore()
  c.fillStyle='#ff8491';c.font='30px BoltDigits,Georgia';c.fillText(bots[0].kills,55,-y+45)
  for(let a of bots)if(!a.dead){
@@ -401,15 +478,15 @@ function draw(){
  if(threat){c.strokeStyle='#ff4664';c.lineWidth=2;c.beginPath();c.arc(0,0,11,0,TAU);c.stroke()}
  c.restore()
  }
- if(airUntil>age&&!me.dead){
- const u=1-(airUntil-age)/1.06
- c.save();c.translate(0,-y*.67);c.globalAlpha=Math.min(1,6*(1-u))
- c.fillStyle='#fff0b6';c.strokeStyle='#ffce73';c.lineWidth=1.5;c.font='24px BoltDigits,Georgia';c.fillText('Midair',0,6)
- for(let k of [-1,1])for(let j=0;j<3;j++){
- let w=1-Math.exp(-u*15)
- c.beginPath();c.moveTo(k*(48+4*j),j*4-5);c.lineTo(k*(60+4*j),j*4-5);c.lineTo(k*(60+(46-j*13)*w),j*4-5-w*(16-j*4));c.stroke()
+ if(nearAt+.25>age&&!me.dead){
+ const u=(age-nearAt)*4
+ c.save();c.scale(nearSide,1);c.globalAlpha=(1-u)*.68;c.strokeStyle='#ffe3b9'
+ c.beginPath()
+ for(let j=0;j<4;j++){
+ const r=x*(.63+u*.3+j*.025)
+ c.moveTo(r,y*.18+j*6);c.lineTo(r+x*.23,y*.35+j*10)
  }
- c.restore()
+ c.stroke();c.restore()
  }
  const rush=Math.max(wind,clamp((me.v.length()-14)/18,0,1)*.37)*(1-zoom)
  if(rush>.01&&!me.dead){
@@ -422,7 +499,9 @@ function draw(){
  c.stroke();c.restore()
  }
  if(!me.dead){
- reticle(c)
+ c.save()
+ const ring=1+.36*clamp(me.cd/.54,0,1)**2
+ c.scale(ring,ring);reticle(c);c.restore()
  c.lineWidth=1.7
  if(me.cd>0){
  c.strokeStyle='#fff2ce';c.beginPath();c.arc(0,0,19,pi*1.31,pi*(1.31+.38*(1-me.cd/.54)));c.stroke()
@@ -433,22 +512,48 @@ function draw(){
  let glow=clamp(streakTime/2.15,0,1)
  if(glow>0){
  let a=1-glow
- c.translate(0,-y*.30)
+ c.translate(0,banner?-y*.49+56:-y*.49)
  c.globalAlpha=Math.min(1,glow*5)
  c.scale(1+Math.exp(-a*18)*.32,1+Math.exp(-a*18)*.32)
- c.fillStyle=streak>=5?'#ff9356':'#ffd98d';c.font='20px BoltDigits,Georgia'
- c.shadowBlur=7;c.shadowColor='#9d1804'
- c.fillText('✦   '+streak+' Kill streak   ✦',0,0)
+ c.font='20px BoltDigits,Georgia'
+ c.shadowBlur=5;c.shadowColor='#20050e';c.fillStyle='#180811b8';c.fillRect(-120,-21,240,27);c.fillStyle=streak>=5?'#ffb582':'#ffe4a1'
+ c.fillText('✦   '+title(streak)+'   ·   '+streak+'   ✦',0,0)
  c.strokeStyle='#ffca72';c.lineWidth=1.5
  for(let k of [-1,1]){c.beginPath();c.moveTo(k*110,-6);c.lineTo(k*(112+58*glow),-6);c.stroke()}
- c.translate(0,y*.30);c.globalAlpha*=Math.max(0,1-a*5);c.beginPath();c.arc(0,0,23+a*370,0,TAU);c.stroke()
+ c.translate(0,banner?y*.49-56:y*.49);c.globalAlpha*=Math.max(0,1-a*5);c.beginPath();c.arc(0,0,23+a*370,0,TAU);c.stroke()
  }
  c.restore()
  c.fillStyle='#ffcb79';for(let j=0;j<Math.min(7,streak);j++)c.fillRect(6*j-(Math.min(7,streak)-1)*3-1,29,2,5)
  }
- if(hit){c.rotate(pi/4);c.fillStyle=head?'#ffdc65':'#ff603c';for(let i=0;i<4;i++){c.rotate(pi/2);c.fillRect(11+hit*8,-1.7,10,3)}}
+ if(hit){
+ const t=.69-hit,r=10+9*Math.sin(Math.min(1,t/.135)*pi)
+ c.save();c.rotate(pi/4);c.globalAlpha=clamp(hit*5,0,1)
+ c.fillStyle=head?'#ffdc65':'#ff6542'
+ for(let i=0;i<4;i++){c.rotate(pi/2);c.fillRect(r,-1.55,11,3.1)}
+ if(t<.21){c.strokeStyle='#fff2c4';c.lineWidth=1.6;c.strokeRect(-4,-4,8,8)}
+ c.restore()
+ }
+ if(age-lastKill<.2&&banner){
+ const t=(age-lastKill)*5
+ c.save();c.globalAlpha=(1-t)*.69;c.lineWidth=1.7;c.strokeStyle='#ffe3b6'
+ if(banner==='Quicksilver'||banner==='Deadeye'){
+ c.beginPath();c.arc(0,0,28+64*t,0,TAU);c.stroke()
+ }else if(banner==='Flickshot'||banner==='Execution'){
+ c.beginPath();c.arc(0,0,34+t*45,.4,3.8);c.stroke()
+ }else if(banner==='Kingslayer'||banner==='Reversal'||banner==='Absolution'){
+ for(const j of [-1,1]){c.beginPath();c.moveTo(j*38,-37);c.lineTo(j*8,-8);c.stroke();c.beginPath();c.moveTo(-j*38,37);c.lineTo(-j*8,8);c.stroke()}
  }
  c.restore()
+ }
+ }
+ c.restore()
+ if(victory>0){
+ const h=Math.min(1,(1.35-victory)*2.5)*height*.064
+ c.fillStyle='#09060d';c.fillRect(0,0,width,h);c.fillRect(0,height-h,width,h)
+ if(me.kills===20&&me.deaths===0){
+ c.strokeStyle='#ffd184';c.lineWidth=2;c.strokeRect(0,h,width,height-2*h)
+ }
+ }
  if(veil>0||victory>0||done){
  c.fillStyle='rgba(10,4,13,'+Math.max(veil,done?.52:victory>0?.52*clamp(1-victory,0,1):0)+')'
  c.fillRect(0,0,width,height)
@@ -681,7 +786,8 @@ addEventListener('keydown',e=>{
  if(e.key==='Enter'&&duel&&net.live&&!victory){
  e.preventDefault();keys={};fire=boost=jump=0;chat.hidden=false;chat.focus({preventScroll:true});return
  }
- if(e.code==='KeyF'&&!me.dead&&!victory&&!flourish)flourish=tossDuration
+ if(e.code==='ShiftLeft')zoomAt=age
+ if(e.code==='KeyF'&&!me.dead&&!victory&&!flourish){styleId=manual++%7;flourish=tossDuration}
  if(e.code==='Space'&&me.dead){requestRespawn();return}
  keys[e.code]=true
  if(e.code==='Space')jump=.14
@@ -706,9 +812,11 @@ let last=performance.now()
 function loop(now){
  let dt=clamp((now-last)/1000,0,.1);last=now
  if(running){
+ const frameTime=dt
  if(inspecting){frames.push(Math.round(dt*1000));if(frames.length>600)frames.shift()}
  while(dt>1e-8&&running){let s=Math.min(dt,1/120);tick(s);dt-=s}
  if(duel&&net.live)net.sync(me,bots[0],yaw,now)
+ lowFX=particles(frameTime,bots[0])
  render()
  }
  requestAnimationFrame(loop)
@@ -716,9 +824,12 @@ function loop(now){
 reset();resize()
  // Prime the blast, beams, marks and world materials before the first click.
  explode(V(0,1,12),0);trace(V(0,1,19),V(1,1,11),true);shatter(V(0,1,13),false)
- lodge(V(0,2,16),V(0,-1,0));render();animate(10);clean();render()
+ lodge(V(0,2,16),V(0,-1,0))
+ const warm={point:V(0,.05,16),normal:V(0,1,0),kind:'stone'}
+ impact(warm,false);burst(V(0,1,16),warm.normal,false,false,false)
+ particles(.001,bots[0]);kick=1;render();kick=0;animate(10);clean();resetFX();render()
  addEventListener('resize',resize);requestAnimationFrame(loop)
 if(location.hash==='#inspect')window.inspectGame={
- state:()=>({map:active,chosen,bot:duel?null:brain.info(),bowPose:[...bow.g.position.toArray(),...bow.g.quaternion.toArray()],flourish,airUntil,online,duel,status:net.status,rtt:net.rtt,buffer:net.jitter,coast:net.coast,gaps:net.gaps,received:net.received,id:net.id,age,done,streak,remaining,banner,zoom,blood:bloodVertices(),bolts:count(),marks,frames,events,running,yaw,pitch,actors:actors.map(a=>({p:a.p.toArray(),v:a.v.toArray(),ground:a.ground,dead:a.dead,safe:a.safe,shots:a.shots,kills:a.kills,deaths:a.deaths})),calls:gl.info.render.calls}),
+ state:()=>({map:active,chosen,bot:duel?null:brain.info(),styleId,lowFX,bowPose:[...bow.g.position.toArray(),...bow.g.quaternion.toArray()],flourish,airUntil,online,duel,status:net.status,rtt:net.rtt,buffer:net.jitter,coast:net.coast,gaps:net.gaps,received:net.received,id:net.id,age,done,streak,remaining,banner,zoom,blood:bloodVertices(),bolts:count(),marks,frames,events,running,yaw,pitch,actors:actors.map(a=>({p:a.p.toArray(),v:a.v.toArray(),ground:a.ground,dead:a.dead,safe:a.safe,shots:a.shots,kills:a.kills,deaths:a.deaths})),calls:gl.info.render.calls}),
  advance:s=>{for(let i=0;i<s*120&&running;i++)tick(1/120);render()}
 }

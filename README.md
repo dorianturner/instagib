@@ -20,13 +20,21 @@
 </tr>
 <tr>
 <td valign="top"><strong>Launch off the stone</strong><br>Aim down and right-click to climb. Aim at a wall to push away from it. Steer in the air to change your landing.</td>
-<td valign="top"><strong>Catch the turn</strong><br>Watch where your rival changes direction. Fire while airborne to earn a midair flourish. Your next shot cancels the spin.</td>
+<td valign="top"><strong>Catch the turn</strong><br>Watch where your rival changes direction. Land an airborne kill to earn a flourish. Your next shot cancels the spin.</td>
 </tr>
 </table>
 
 <sub>Staged in-engine cover · First-person clips captured with scripted inputs</sub>
 
 ## Choose a duel
+
+### Movement and style
+
+Air steering responds immediately. At full speed it takes roughly 0.30 seconds to reverse direction. Steer across your momentum to bend a jump, or release movement to brake. A rocket jump gives you partial steering for the first 115 ms.
+
+Press **F** to cycle through seven crossbow flourishes. A shot cancels the animation. Special kills can trigger flourishes automatically. One medal takes priority when several apply. For example, an airborne headshot earns **Divine Intervention** and becomes **Ascension** if both duelists are airborne. **Kingslayer** breaks a streak of five or more.
+
+Streak effects, medals and flourishes are cosmetic. They change neither fire rate nor damage. The client reduces particles and secondary debris under sustained frame pressure.
 
 ### Arenas
 
@@ -67,7 +75,7 @@ Desktop browser with WebGL 2, mouse and keyboard.
 | Move and steer | **W A S D** | Shoot | **Left click** |
 | Jump | **Space** | Launch off a surface | **Right click** |
 | Zoom | **Hold left Shift** | Respawn | **Space** or **left click** |
-| Flip crossbow | **F** | Duel chat | **Enter** |
+| Cycle flourishes | **F** | Duel chat | **Enter** |
 | Mute / next track | **M** / **N** | Restart practice | **R** |
 | Menu | **Esc** | | |
 
@@ -119,6 +127,6 @@ The bot samples visibility at 30 Hz and chooses tactics about 14 times per secon
 
 ---
 
-<p align="center"><strong>Soundtrack</strong><br>Oppidan — You and I &nbsp; · &nbsp; Oppidan — Gravity &nbsp; · &nbsp; Disclosure — White Noise</p>
+<p align="center"><strong>Soundtrack</strong><br>Oppidan — You and I &nbsp; · &nbsp; Oppidan — Gravity &nbsp; · &nbsp; Disclosure — White Noise<br>Oppidan — Delfino Square &nbsp; · &nbsp; GLM-RST — Still Love You (Slowed)</p>
 
 <p align="center"><sub>See <a href="CREDITS.md">recording credits and usage restrictions</a> before redistributing the game or its audio.</sub></p>

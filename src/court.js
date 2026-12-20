@@ -350,6 +350,11 @@ function glass(){
  return new T.MeshBasicMaterial({map:tex,fog:false})
 }
 const stained=glass()
+stained.userData.kind='glass'
+for(const c of [0xffaf52,0xffefb4,0xff8739,0xffdc7a,0xf98032,0xff7121,0xffdb7e])mat(c,false).userData.kind='glass'
+for(const c of [brass,black,0xb5a99b])mat(c).userData.kind='metal'
+const oak=mat(0x533024)
+oak.userData.kind='wood'
 function rose(x,y,z,r,ang){
  let g=group(arch);g.position.set(x,y,z);g.rotation.y=ang
  mesh(g,new T.CircleGeometry(r,80),stained)
@@ -428,6 +433,11 @@ export function court(){
  for(let x of [-1,1])for(let z of [-1,1]){
  solid(x*4.7,z*17,4,3,1.65)
  torch(x*4.7,1.9,z*16.6)
+ // Oak altar facing with metal studs.
+ for(let j=-3;j<=3;j++){
+ box(arch,oak,x*4.7+j*.39,.83,z*15.48,.38,1.18,.075)
+ for(let y of [.38,1.3])ball(arch,brass,x*4.7+j*.39,y,z*15.43,.045)
+ }
  // Spent votives on the altar, with wax pools, cooled runs and dark wicks.
  for(let j=0;j<3;j++){
  let u=x*(5.46+.225*j),v=z*(16.34+j*.33),h=[.21,.34,.13][j]
@@ -524,6 +534,7 @@ function bellfoundry(){
  const sun=new T.DirectionalLight(0xffdeb7,2.05);sun.position.set(16,30,-14);scene.add(sun)
  const bronze=new T.MeshStandardMaterial({color:0xbe6834,metalness:.52,roughness:.38})
  const fire=mat(0xff7121,false),hot=mat(0xffdb7e,false)
+ bronze.userData.kind='metal'
  curved(29.1,30.2,0,27,0,TAU,wall)
  for(let h of [1,10,10.42,21,24,25])ring(arch,h===10?bronze:trim,0,h,0,29,.24,true,true)
  for(let i=0;i<24;i++){
@@ -605,6 +616,7 @@ function mourning(){
  const moon=new T.DirectionalLight(0xd3eaff,2.2);moon.position.set(-22,40,8);scene.add(moon)
  const jade=mat(0x76ffe2,false),silver=0xb5a99b
  const pool=new T.MeshStandardMaterial({color:0x126c75,roughness:.13,metalness:.42})
+ pool.userData.kind='water'
  const pale=stained.clone();pale.color.setHex(0x83ffed)
  for(const s of [-1,1]){
  // Offset enclosures joined by a low arch and two open flanks.

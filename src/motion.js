@@ -1,3 +1,4 @@
+import {steer} from './steer'
 import {Raycaster,Matrix4,Ray} from 'three'
 import {support,castStone} from './surface'
 import {V,blocks,clamp,arenaId} from './world'
@@ -121,21 +122,16 @@ function gallery(p,upper){
 }
 const r=.25,head=1.51
 export function motion(a,wish,jump,boost,dt){
- let {p,v}=a,old=p.y,ground=a.ground,speed=Math.hypot(v.x,v.z),moving=wish.lengthSq()>.01
- let max=15.5
+ let {p,v}=a,old=p.y,ground=a.ground
  if(ground)a.grace=.088;else a.grace-=dt
  if(jump&&a.grace>0){v.y=12.9;a.grace=-1;a.ground=false;a.jumped=true}
  if(boost&&a.boost<=0){
  v.copy(boost).multiplyScalar(-30)
- a.impulse=.074
+ a.turn=0;a.impulse=.115
  a.boost=.66;a.grace=-1;a.ground=false;a.launched=true
  }
  a.boost-=dt
- speed=Math.hypot(v.x,v.z)
- let limit=Math.max(max,speed-dt*(a.ground?28:6))
- a.impulse=Math.max(0,(a.impulse||0)-dt);let acc=a.impulse>0?0:a.ground?170:moving?244:42
- let dx=wish.x*limit-v.x,dz=wish.z*limit-v.z,k=Math.min(1,acc*dt/(Math.hypot(dx,dz)||1))
- v.x+=dx*k;v.z+=dz*k
+ steer(a,wish,dt)
  const local=nearby(p)
  a.blocked=false
  for(let axis of ['x','z']){

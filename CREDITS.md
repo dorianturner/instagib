@@ -2,8 +2,10 @@
 
 The BOLT menu is a staged in-engine capture. Gameplay clips use the game renderer and scripted inputs. The user supplied the following recordings. No redistribution license for them is included here. Check permissions before making a repository or deployment public. Anyone who can play the hosted game can download the audio.
 
-- Oppidan — You and I and Gravity
+- Oppidan — You and I, Gravity, Delfino Square
 - Disclosure — White Noise
+- GLM-RST — Still Love You (Slowed)
+- Revive.mp3 (opening bell trimmed, filtered, pitch raised and faded)
 - Death Sound.mp3, HitMarker.mp3, Near Miss.mp3 and Headshot Sound.m4a
 
 Additional recordings were converted to MP3. The game layers effects and adjusts playback rate and volume.

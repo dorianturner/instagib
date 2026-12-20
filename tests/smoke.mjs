@@ -5,10 +5,11 @@ import {WebSocket} from 'ws'
 import server from '../api/duel.js'
 const html=await readFile('dist/index.html','utf8')
 const config=JSON.parse(html.split('Object.assign(window,')[1].split(')</script>')[0])
-assert.deepEqual(Object.keys(config.musicURLs).sort(),['gravity','white','you'])
+assert.deepEqual(Object.keys(config.musicURLs).sort(),['delfino','gravity','still','white','you'])
 for(const name of ['death','normal','head','longbow','heavy','flyby'])assert.ok(config.samples[name])
 for(const name of ['crossbow','metal_latch','creak_1','metal_click'])assert.equal(config.samples[name],undefined)
 assert.equal(config.samples.flyby,await readFile('audio/flyby.mp3','base64'))
+assert.equal(config.samples.revive,await readFile('audio/revive.mp3','base64'))
 assert.equal(config.samples.death,await readFile('audio/death.mp3','base64'))
 server.listen(0,'127.0.0.1')
 await once(server,'listening')

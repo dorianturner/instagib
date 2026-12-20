@@ -1,4 +1,4 @@
-const get=id=>document.getElementById(id),buf={},songs=['you','gravity','white'],titles=['Oppidan / You and I','Oppidan / Gravity','Disclosure / White Noise']
+const get=id=>document.getElementById(id),buf={},songs=['you','gravity','white','delfino','still'],titles=['Oppidan / You and I','Oppidan / Gravity','Disclosure / White Noise','Oppidan / Delfino Square','GLM-RST / Still Love You (Slowed)']
 let duck,timer,ac,out,killBus,deathBus,muted=false,index=-1
 const track=new Audio()
 const source=k=>window.musicURLs[k]
@@ -69,6 +69,7 @@ function prime(){
 }
 export function stop(finish=false){track.pause();clearTimeout(timer);if(finish)timer=setTimeout(()=>ac?.suspend(),1100);else ac?.suspend()}
 const clips={
+ revive:[['revive',.82,1]],
  // Lead with string snap, then the mechanism, low impact and a short room reflection.
  shot:[['longbow',1.05,1],['heavy',.58,1.12,.002],['impactPunch_heavy',.44,.76],['longbow',.16,.87,.074]],
  flyby:[['flyby',.76,1]],stone:[['impactMining',.15,1.12,.045]],
