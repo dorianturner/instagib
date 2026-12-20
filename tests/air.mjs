@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict'
 import {Vector3,Ray} from 'three'
+import {steer} from '../src/steer.js'
 import {gravity,boostCooldown} from '../src/arenas.js'
 import {controller} from '../src/bot.js'
 const V=(...p)=>new Vector3(...p)
-function sample(warmup,launch,strafe){
+function sample(warmup,launch,strafe,seed){
  let hits=0,shots=0
  const a={p:V(0,0,14),forward:V(),v:V(),step:0,ground:true,boost:0}
  const b={p:V(),ground:true,safe:0,dead:false}
- let seed=335
+
  Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const brain=controller(1,0,{warmup,wall:()=>100,cast:()=>false,near:()=>false,log(){},
- motion(a,w,j,l,dt){a.v.copy(w).multiplyScalar(16.275);a.p.addScaledVector(a.v,dt)},
+ motion(a,w,j,l,dt){steer(a,w,dt);a.p.addScaledVector(a.v,dt)},
  fire(a,p,d){
  a.cd=.54
  if(launch&&b.ground)return
@@ -30,7 +31,17 @@ function sample(warmup,launch,strafe){
 const original=Math.random
 try{
  for(const args of [[0,true],[13,true],[25,false],[25,true]]){
- const old=sample(false,...args),buff=sample(true,...args)
+ // Movement plans consume randomness on different schedules. Pair the
+ // same seed set so a single sequence of dodges cannot decide the test.
+ const total=warmup=>{
+ let hits=0,shots=0
+ for(let seed=335;seed<343;seed++){
+ const [h,s]=sample(warmup,...args,seed)
+ hits+=h;shots+=s
+ }
+ return [hits,shots]
+ }
+ const old=total(false),buff=total(true)
  console.log(args,old,buff)
  if(!args[0])assert.deepEqual(buff,old)
  else assert.ok(buff[0]/buff[1]>old[0]/old[1]+.04&&buff[0]/buff[1]<.7)

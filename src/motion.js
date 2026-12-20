@@ -76,7 +76,7 @@ const va=V(),vb=V(),vc=V(),q=V(),r0=V(),offset=V(),origin=V()
 // Only player bolts against rendered opponents get the wider edge test.
 // Keep the bot's existing capsule test and its effective bolt width intact.
 const botRadius=.048
-export const boltRadius=distance=>.060+.0005*Math.min(distance,10)+.001*clamp(distance-10,0,30)
+export const boltRadius=distance=>.085+.00125*clamp(distance,0,40)
 // Contiguous triangles belong to the same small pieces of armour. Bake
 // conservative bounds once, retaining the original face and edge order.
 const groups=new WeakMap(),direct=V(),probe=V(),candidate=V(),bounds=new Box3()
@@ -96,7 +96,7 @@ export function indexTargets(targets){
 function meshContact(p,d,a,limit,radius){
  const {targets,g}=a.model
  ray.set(p,d)
- if(ray.distanceSqToPoint(q.set(a.p.x,a.p.y+1.01,a.p.z))>1.55)return null
+ if(ray.distanceSqToPoint(q.set(a.p.x,a.p.y+1.23,a.p.z))>1.75**2)return null
  g.updateMatrixWorld(true)
  let nearest=limit*limit,found=false
  for(const m of targets){

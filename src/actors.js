@@ -172,6 +172,7 @@ function sculpt(g,c,path,width,depth=1){
  geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  geo.computeVertexNormals();return mesh(g,geo,c)
 }
+const demonScale=.73*1.25
 export function knight(i){
  let g=group(),body=group(g),legs=[],mark=ring(g,0xffec9a,0,2.99,0,.29,.022,false)
  sculpt(body,iron,[V(0,.7,-.03),V(0,1.06,-.04),V(0,1.48,0),V(0,1.69,0)],[.18,.32,.27,.46,.517,.19],.79)
@@ -201,7 +202,7 @@ export function knight(i){
  let eye=ball(body,0xfff9d2,k*.108,1.89,.356,.1,false)
  eye.scale.set(.106,.027,.018);eye.rotation.z=k*.26
  ball(body,iron,k*.3,1.16,.46,.14)
- band(body,gold,[V(.12*k,1.65,.18),V(.38*k,1.76,.09),V(.62*k,1.54,.03)],.028)
+ band(body,gold,[V(.12*k,1.65,.18),V(.38*k,1.76,.09),V(.67*k,1.54,.03)],.028)
  }
  const visorEnd=body.children.length
  ball(body,0xff3031,0,1.38,.317,.12,false).scale.set(.112,.206,.06)
@@ -209,8 +210,8 @@ export function knight(i){
  for(let k of [-1,1]){
  let leg=group(g);leg.position.set(.185*k,.86,0);legs.push(leg)
  sculpt(leg,ebony,[V(0,.06,0),V(.038*k,-.33,.081),V(0,-.59,-.04),V(0,-.79,.01)],[.13,.184,.128,.148,.086,.08]);ball(leg,iron,0,-.735,.046,.2).scale.set(.16,.135,.246);ball(leg,ruby,0,-.37,.08,.162)
- ball(body,0xcf122a,.431*k,1.51,0,.24).scale.set(.269,.231,.306)
- sculpt(body,iron,[V(.46*k,1.49,0),V(k*.54,1.16,.15),V(k*.3,1.16,.46)],[.125,.156,.1,.152,.08])
+ ball(body,0xcf122a,.4655*k,1.51,0,.24).scale.set(.2905,.244,.318)
+ sculpt(body,iron,[V(.49*k,1.49,0),V(k*.57,1.16,.15),V(k*.3,1.16,.46)],[.125,.156,.1,.152,.08])
  rod(body,gold,V(.172*k,2.04,0),V(.35*k,2.32,-.06),.052)
  rod(body,ebony,V(0,1.24,.65),V(k*.47,1.26,.48),.054).userData.weapon=true
  band(body,ruby,[V(k*.19,1.5,-.33),V(k*.26,1,-.41),V(k*.39,.4,-.49)],.036)
@@ -240,7 +241,7 @@ export function knight(i){
  const bolt=rod(weapon,0xffdfa0,V(0,.115,.07),V(0,.115,.79),.022,false)
  bolt.geometry=bolt.geometry.clone().applyMatrix4(new T.Matrix4().makeRotationX(pi/2)).scale(.022,.022,.72).translate(0,.115,.32).toNonIndexed()
  bolt.scale.setScalar(1);bolt.rotation.set(0,0,0);bolt.position.set(0,0,.07)
- g.scale.setScalar(.73)
+ g.scale.setScalar(demonScale)
  // Keep fog on the architecture without washing out distant armour.
  const finishes=new Map([[trim,trim]])
  for(const part of parts)for(const m of part.children)if(m.isMesh){
@@ -269,7 +270,7 @@ export function trace(a,b,own,head=false,level=0){
  let m=beams.find(o=>!o.visible)
  if(!m){m=mesh(scene,line,new T.MeshBasicMaterial({transparent:true,depthWrite:false}));beams.push(m)}
  m.visible=true;m.material.color.set(pass?(head?0xff0032:own?level>=10?0xffe38a:0xff9e32:0xf8194d):head?0xffe5eb:0xfff4d4)
- m.life=m.max=linger+(pass?.21:.116)+Math.min(level,10)*.006;m.amp=pass?.36:1;m.material.opacity=m.amp;join(m,a,b,pass?.067:.022)
+ m.life=m.max=linger+(pass?.21:.116)+Math.min(level,10)*.006;m.amp=pass?.36:1;m.material.opacity=m.amp;join(m,a,b,pass?.074:.029)
  }
 }
 const fragment=new T.OctahedronGeometry(.88)
@@ -330,7 +331,7 @@ function prepare(body,legs){
  for(let node of [body,...legs])for(let m of node.children){
  m.updateMatrix()
  let geo=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()
- geo.applyMatrix4(m.matrix).translate(node.position.x,node.position.y,node.position.z).scale(.73,.73,.73).translate(0,-.98,0)
+ geo.applyMatrix4(m.matrix).translate(node.position.x,node.position.y,node.position.z).scale(demonScale,demonScale,demonScale).translate(0,-.98*1.25,0)
  geo.computeBoundingSphere()
  let p=geo.boundingSphere.center
  add(geo,p,V().randomDirection().multiplyScalar(3+Math.random()*6).addScaledVector(p,4).add(V(0,4,0)),m.material.color.clone().multiplyScalar(2.5))

@@ -147,7 +147,7 @@ function resize(){
 }
 function spawn(a,first=false){
  let pos=positions[a.i+1],best=-1
- a.tilt=a.squat=a.chain=a.turn=a.impulse=0;a.blind=a.detour=0;a.route=null;if(!first)for(let q of positions){
+ a.oldX=a.oldZ=a.bank=a.tilt=a.squat=a.chain=a.turn=a.impulse=0;a.blind=a.detour=0;a.route=null;if(!first)for(let q of positions){
  let r=V(...q),other=actors.find(b=>b!==a&&!b.dead),score=Math.random()*7
  if(other){
  let delta=at(other).sub(r.clone().add(V(0,1.2*player,0))),len=delta.length()
@@ -183,7 +183,7 @@ function reset(){
  for(let a of actors){a.shots=a.kills=a.deaths=0;spawn(a,true)}
  $('tag').textContent=''
 }
-const at=(a,y=a.model?.985:.985*player)=>a.p.clone().add(V(0,y,0))
+const at=(a,y=a.model?1.23125:.985*player)=>a.p.clone().add(V(0,y,0))
 function camera(){
  cam.position.copy(me.p);cam.position.y+=1.255*player-me.step
  cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld()
@@ -192,7 +192,7 @@ function camera(){
 function enterDuel(pos,id){
  const a=id===net.id?me:bots[0]
  a.p.set(...pos);a.v.setScalar(0);a.forward.set(-a.p.x,0,-a.p.z).normalize()
- a.dead=0;a.safe=age+2;a.ground=true;a.step=0;a.grace=.08;a.tilt=a.squat=a.turn=a.chain=a.boost=a.cd=a.impulse=0
+ a.dead=0;a.safe=age+2;a.ground=true;a.step=0;a.grace=.08;a.oldX=a.oldZ=a.bank=a.tilt=a.squat=a.turn=a.chain=a.boost=a.cd=a.impulse=0
  a.target=null;a.lock=0;a.jumped=a.launched=a.landed=false
  if(a===me){
  yaw=Math.atan2(pos[0],pos[2]);pitch=0;land=jump=fire=boost=walk=zoom=wind=kick=streak=rebirth=0
@@ -444,23 +444,30 @@ function render(){
  const elapsed=clamp(age-(a.poseAge??age),.001,.1)
  const accel=clamp(((a.v.x-(a.oldX??a.v.x))*a.forward.z-(a.v.z-(a.oldZ??a.v.z))*a.forward.x)*.0014/elapsed,-.18,.18)
  a.poseAge=age;a.oldX=a.v.x;a.oldZ=a.v.z
- a.tilt+=(accel-a.tilt)*(1-Math.exp(-elapsed*22))
+ const lateral=a.v.x*a.forward.z-a.v.z*a.forward.x
+ a.tilt+=(accel-a.tilt)*(1-Math.exp(-elapsed*14))
+ a.bank+=(clamp(-lateral*.005,-.12,.12)-a.bank)*(1-Math.exp(-elapsed*9))
  const squat=a.ground?Math.max(0,a.squat-elapsed*6):clamp(-a.v.y*.05,0,1)
  a.squat=squat
  body.position.y=Math.abs(stride)*.048-Math.max(squat,pose?.land||0)*.084
- body.rotation.z=a.tilt*.56+(pose?.lean||0)*.29
+ body.rotation.z=a.bank-a.tilt*.45
  body.rotation.y=-(pose?.lean||0)*.44
+ // Counter the bank at the neck; the helmet and its mesh move together.
+ helmet.position.x=1.69*sin(body.rotation.z)
+ helmet.rotation.z=-body.rotation.z
  helmet.rotation.y=-body.rotation.y
- helmet.rotation.x=-(pose?.pitch||0)*.68
+ helmet.rotation.x=-(pose?.pitch||0)*.48
  weapon.rotation.y=-body.rotation.y
  weapon.position.y=1.18+(pose?.raise||0)*.17+.56*sin(flip*pi)
  weapon.rotation.x=-(pose?.pitch||0)+.23*(1-(pose?.raise??1))+.61*sin(recoil*pi)-flip*TAU
  weapon.rotation.z=-body.rotation.z
  bolt.visible=recoil<.44
  bolt.position.z=.07-.5*recoil
+ const trail=a.ground?0:clamp(-lateral*.019,-.43,.43)
+ legs[0].rotation.z=legs[1].rotation.z=trail
  if(!a.ground){
- const sweep=clamp(a.v.dot(a.forward)*.012,-.19,.22)
- legs[0].rotation.x=-.46-sweep;legs[1].rotation.x=-.24-sweep
+ const sweep=clamp(a.v.dot(a.forward)*.021,-.45,.48)
+ legs[0].rotation.x=.11+sweep;legs[1].rotation.x=-.13+sweep
  }
  mark.visible=age<a.safe||a.lock>0&&a.target===me;mark.material.color.set(age<a.safe?0x75ffff:0xffec9a)
  mark.quaternion.copy(g.quaternion).invert().multiply(cam.quaternion)
@@ -518,7 +525,7 @@ function draw(preview=false){
  if(bots[0].dead&&(!banner||age>=bannerUntil)){c.fillStyle='#ffa18d';c.fillText(names[1]+'   '+(bots[0].dead>.001?bots[0].dead.toFixed(1):'†'),0,-y+75)}
  c.restore()
  for(let a of bots)if(!a.dead){
- let q=marker.copy(a.p);q.y+=.985;q.applyMatrix4(cam.matrixWorldInverse)
+ let q=marker.copy(a.p);q.y+=1.23125;q.applyMatrix4(cam.matrixWorldInverse)
  if(q.z<0&&Math.abs(q.x)<-q.z*.76*cam.aspect&&Math.abs(q.y)<-q.z*.76)continue
  let threat=a.lock>0&&a.target===me
  c.save();c.rotate(Math.atan2(q.x,-q.z));c.translate(0,-Math.min(x,y)*.72)

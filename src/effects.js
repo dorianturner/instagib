@@ -188,7 +188,37 @@ function tumble(dt){
  shards.instanceMatrix.needsUpdate=shards.instanceColor.needsUpdate=true
  }else next=0
 }
-const prev=V()
+// Retain the inbound heading through the low-speed portion of a reversal.
+const prev=V(),inbound=V()
+let hotUntil=0,turnReady=0,headingUntil=0
+function motionCues(foe,s){
+ const now=clock.value,{p,v:velocity}=foe
+ const planar=velocity.x**2+velocity.z**2
+ if(!foe.ground&&s>31&&velocity.distanceToSquared(prev)>64&&now>hotUntil)
+ hotUntil=now+.24
+ if(planar>16&&headingUntil>now&&now>turnReady&&
+    velocity.x*inbound.x+velocity.z*inbound.z<-.7*Math.sqrt(planar)){
+ turnReady=now+.32;headingUntil=0
+ q.copy(p);q.y+=.32
+ for(let i=0;i<(low?4:12);i++){
+ v.randomDirection().multiplyScalar(2.4);v.y=Math.abs(v.y)+.65
+ emit(q,v,i%3?0xff5724:0xffbc43,32.5,5)
+ }
+ }
+ if(planar>81){
+ inbound.set(velocity.x,0,velocity.z).normalize()
+ headingUntil=now+.29
+ }
+ if(now<hotUntil&&trail<=0){
+ for(let i=0;i<(low?2:6);i++){
+ q.copy(p).addScaledVector(velocity,-.016-i*.003)
+ q.y+=.53+rng()*.32
+ v.randomDirection().multiplyScalar(.68)
+ emit(q,v,i%3?0xd30024:0xff1838,48.5,1.6)
+ }
+ trail=low?.044:.019
+ }
+}
 let ground=false,speed=0
 export function particles(dt,foe){
  clock.value+=dt
@@ -198,12 +228,13 @@ export function particles(dt,foe){
  trail-=dt
  if(!foe.dead){
  const s=foe.v.length()
- if(!low&&trail<=0&&(s>13||foe.chain>=3)){
+ motionCues(foe,s)
+ if(clock.value>=hotUntil&&!low&&trail<=0&&(s>13||foe.chain>=3)){
  accents(foe.p,s>18,foe.chain,s>23);trail=s>23?.017:.048
  }
  if(foe.ground&&(!ground||speed>10&&foe.v.dot(prev)<0))foot(foe.p)
  speed=s;ground=foe.ground;prev.copy(foe.v)
- }
+ }else{headingUntil=hotUntil=0;prev.setScalar(0)}
  publish()
  dust.visible=until>clock.value
  if(nextDrop)pools()
@@ -213,6 +244,7 @@ export function particles(dt,foe){
 export function resetFX(){
  for(const a of debris)a.life=0
  for(const s of drops)s.start=-10
+ hotUntil=turnReady=headingUntil=0;prev.setScalar(0)
  next=nextDrop=0;clock.value+=2;trail=speed=0
  dust.visible=blood.visible=shards.visible=false
 }

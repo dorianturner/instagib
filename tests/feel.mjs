@@ -6,7 +6,7 @@ for(const hz of [120,144,240]){
  const a={ground,v:{x:16.275,z:0},impulse:0}
  let i=0
  while(a.v.x> -16.26&&i<hz){steer(a,{x:-1,z:0},1/hz);i++}
- assert.ok(ground ? i/hz>=.22&&i/hz<.24 : i/hz>=.35&&i/hz<.37)
+ assert.ok(ground ? i/hz>=.289&&i/hz<.30 : i/hz>=.469&&i/hz<.48)
  console.log(ground?'Ground':'Air',hz,'Hz reversal in',Math.round(i*1000/hz),'ms')
  a.v.x=16.275
  steer(a,{x:0,z:1},1/hz)

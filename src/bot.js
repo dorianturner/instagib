@@ -66,9 +66,12 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  // Carry the rival's observed flight style across lives. Use only delayed
  // sightings and audible boosts, never the other player's live position.
  let flightBias=0,flightHeight=9,lastLift=-100,observed=-100,diveUntil=0,nextDive=0
+ const heading=V()
+ let nextDrift=0,coastUntil=0,evadeUntil=0,nextDodge=0,apexReady=true
  const lift=V(),ceiling=V(0,1,0)
  let jump=false,launch=null,nextBoost=0,landing=null,flight=0,airChain=false,hesitate=0,scan=0,peekHigh=false,escape=0,flank=null,flankEnd=0,peekAgain=false
  function spawn(a,t){
+ nextDrift=coastUntil=evadeUntil=nextDodge=0;apexReady=true;heading.setScalar(0)
  diveUntil=0;nextDive=t+5+air*4
  flank=null;flankEnd=escape=0;scan=t;nextBoost=life=t;landing=null;airChain=false;hesitate=0;obs=[];heard=[];last=noise=commit=post=route=coverSpot=null
  seen=false;nextSense=nextPlan=nextMove=ready=until=routeUntil=hold=peek=draw=0
@@ -215,7 +218,7 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  const score=w+rand(0,.7)-(key===task?.38:0)
  if(score>best){best=score;task=key}
  }
- until=t+rand(.32,.82)
+ until=t+rand(.54,1.05)
  if(task==='rush')until=Math.min(t+.32,Math.max(t+.15,ready))
  if(task==='break')until=t+Math.max(.2,a.cd-.06)
  if(task==='bait'||task==='peek'){
@@ -244,6 +247,15 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  return near(eye,dir)?dir:null
  }
  function plan(a,t,eye){
+ // Settle onto the current line just before the weapon is ready.
+ if(seen&&a.cd>0&&a.cd<.14&&t>=coastUntil&&!landing&&wish.lengthSq()>.5){
+ heading.copy(wish)
+ coastUntil=t+a.cd+.09
+ }
+ // Finish the chosen firing line. A wall always overrides a held course.
+ if((commit||t<coastUntil)&&!stuck&&heading.lengthSq()&&wall(eye,heading)>2.9){
+ wish.copy(heading);return
+ }
  const r=last?last.p.distanceTo(eye):100
  const fresh=last&&t-last.t<1.75
  if(t-lastCheck>.34){
@@ -251,10 +263,14 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  lastPos.copy(a.p);lastCheck=t
  if(stuck){side*=-1;route=null;escape=t+.31}
  }
- if(t>=nextMove){
+ if(t>=nextMove&&t>=evadeUntil){
  side=Math.random()<.69?-side:side
- nextMove=t+rand(.76,1.68)*(1.1-skill*.18)
+ nextMove=t+rand(1.22,2.12)*(1.1-skill*.18)
  hold=t+(Math.random()<.09+trick*.08?rand(.09,.18):0)
+ }
+ // Longer strafe commitments must not freeze aim error for the entire arc.
+ if(t>=nextDrift){
+ nextDrift=t+rand(.76,1.68)*(1.1-skill*.18)
  drift.set(rand(-1,1),rand(-.82,.82),rand(-1,1))
  }
  // Keep an arc through short losses of sight, using only the delayed observation.
@@ -313,11 +329,12 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  if(task==='ambush')wish.setScalar(0)
  else if(attack&&task!=='perch'&&!(coverSpot&&goal.equals(coverSpot))){
  // A clear long angle is worth keeping until the rival breaks sight.
- const lane=radius>28&&radius<46&&task!=='rush'&&ready<t
+ const lane=radius>31&&radius<46&&task!=='rush'&&ready<t
  const target=(lane?Math.min(39,radius+4.2):range)+(task==='break'?2:task==='rush'&&ready>t?-2:0)
  const closing=a.v.dot(radial)
  let forward=clamp((radius-target)*.19-.038*closing+.14,-1.55,1.1)
  if(task==='reverse')forward=-1.2
+ if(t<evadeUntil&&radius<range)forward=Math.min(forward,-.48)
  if(task==='bait'&&t<peek)forward-=.35
  wish.copy(radial).multiplyScalar(forward).addScaledVector(strafe.set(-radial.z,0,radial.x),side)
  // Reverse before pinning against stone, rather than cutting across the opponent.
@@ -358,6 +375,18 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  if(wall(eye,wish)<2.5){
  const other=V(radial.z,0,-radial.x).multiplyScalar(side).addScaledVector(radial,-peel*.42).normalize()
  if(wall(eye,other)>wall(eye,wish)){wish.copy(other);side*=-1;nextMove=t+.75}
+ }
+ }
+ // Occasionally carry a jump past the ideal turn instead of correcting it.
+ if(a.ground||a.v.y>5)apexReady=true
+ if(apexReady&&!a.ground&&Math.abs(a.v.y)<3&&!landing&&t>=evadeUntil){
+ apexReady=false
+ heading.set(a.v.x,0,a.v.z)
+ if(heading.lengthSq()>36&&Math.random()<.48-.2*skill){
+ heading.normalize()
+ if(wall(eye,heading)>5){
+ coastUntil=t+rand(.18,.34);wish.copy(heading);return
+ }
  }
  }
  // Reboost on the descending arc. Match the rival's altitude band while
@@ -477,6 +506,12 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  // The chosen point is fixed. A last-second dodge can beat it.
  const d=view.clone();commit=null;a.lock=0;until=0;nextPlan=0
  log('botFire',task,eye.distanceTo(pred));fire(a,eye,d)
+ // Use the reload to break away. Occasionally stay exposed a beat too long.
+ if(t>=nextDodge&&Math.random()<.7+.15*skill){
+ task='break';until=evadeUntil=t+.37;coastUntil=0
+ nextDodge=t+1.25;nextMove=Math.max(nextMove,t+1.12)
+ if(Math.random()<.38)side*=-1
+ }else if(t>=nextDodge)coastUntil=t+.19
  }
  return
  }
@@ -487,6 +522,8 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  const snap=flick&&skill>.45&&error<limit*1.85&&style===5
  if(wait>.055+patience*.065-Math.abs(mood)*.022&&(snap||error<limit&&(!flick||skill>.5))){
  const duration=.052+patience*.042
+ heading.copy(wish)
+ if(!heading.lengthSq())heading.set(a.v.x,0,a.v.z).normalize()
  commit={point:eye.clone().addScaledVector(view,pred.distanceTo(eye)),at:t+duration};a.lock=duration
  log('aim',task)
  }
