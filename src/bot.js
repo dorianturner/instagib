@@ -226,7 +226,7 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  if(task==='rush'&&Math.random()<trick*.22)hesitate=t+rand(.09,.17)
  log('plan',task)
  }
- // Solve the high ballistic arc for a 33 unit/s impulse. The same surface
+ // Solve the high ballistic arc using the shared launch speed. The same surface
  // check and collision solver used by the player have final say.
  function arc(a,eye,dest){
  const dir=dest.clone().sub(a.p),h=dir.y;dir.y=0

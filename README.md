@@ -30,7 +30,7 @@
 
 ### Movement and style
 
-A full-speed run covers 16.275 units per second. A straight upward rocket jump reaches about 17 units. Air steering responds immediately. Full reversals take about 0.35 seconds in the air and 0.23 seconds on the ground. Steer across your momentum to bend a jump, or release movement to brake. A rocket jump gives you partial steering for the first 115 ms.
+A full-speed run covers 16.275 units per second. A straight upward rocket jump reaches about 22 units. Air steering responds immediately. Full reversals take about 0.35 seconds in the air and 0.23 seconds on the ground. Steer across your momentum to bend a jump, or release movement to brake. A rocket jump gives you partial steering for the first 115 ms.
 
 Press **F** to cycle through seven crossbow flourishes. A shot cancels the animation. Medals arrive one at a time below the clock and scroll left. Each has its own sound cue. An airborne headshot against a flying opponent earns Headshot, Dogfight and Midair. The results screen shows your collection and counts for that match. **Kingslayer** breaks a streak of five or more.
 
