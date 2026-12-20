@@ -73,7 +73,10 @@ export function wall(p,d){
 }
 const inv=new Matrix4(),ray=new Ray()
 const va=V(),vb=V(),vc=V(),q=V(),r0=V(),offset=V(),origin=V()
-export const boltRadius=.048
+// Only player bolts against rendered opponents get the wider edge test.
+// Keep the bot's existing capsule test and its effective bolt width intact.
+const botRadius=.048
+export const boltRadius=distance=>.060+.0005*Math.min(distance,10)+.001*clamp(distance-10,0,30)
 // Contiguous triangles belong to the same small pieces of armour. Bake
 // conservative bounds once, retaining the original face and edge order.
 const groups=new WeakMap(),direct=V(),probe=V(),candidate=V(),bounds=new Box3()
@@ -116,6 +119,7 @@ function meshContact(p,d,a,limit,radius){
  }
  }
  }
+ a.precise=found
  if(found)return direct.clone()
  if(!radius)return null
  let best=radius*radius,contact=null
@@ -124,9 +128,12 @@ function meshContact(p,d,a,limit,radius){
  if(along>=best||r0.distanceToSquared(ray.origin)<1e-10)return
  q.applyMatrix4(m.matrixWorld)
  let t=offset.subVectors(q,p).dot(d)
- if(t<=0)return
+ if(t<=0||t>=limit)return
  origin.copy(q).addScaledVector(d,-t)
+ // Both the outer ray and the line to the actual contact must clear cover.
  if(castStone(origin,d,t,true))return
+ const length=offset.length()
+ if(length>=limit||castStone(p,offset.multiplyScalar(1/length),length,true))return
  best=along;contact=candidate.copy(q)
  }
  for(let m of targets){
@@ -145,17 +152,18 @@ function meshContact(p,d,a,limit,radius){
  }
  return contact?.clone()
 }
-export function intersect(p,d,a,limit=Infinity,radius=boltRadius){
+export function intersect(p,d,a,limit=Infinity,radius){
  if(a.model){
- const h=meshContact(p,d,a,limit,radius)
+ const h=meshContact(p,d,a,limit,radius??boltRadius(p.distanceTo(a.p)))
  if(!h)return Infinity
  a.contact=h
  let local=a.model.body.worldToLocal(h.clone())
- a.headHit=local.y>1.63&&Math.abs(local.x)<(local.y>2.1?.59:.36)&&local.z>-.36
- a.lowHit=Math.abs(local.y-.85)<.155&&Math.abs(local.x)<.26
+ a.headHit=a.precise&&local.y>1.63&&Math.abs(local.x)<(local.y>2.1?.59:.36)&&local.z>-.36
+ a.lowHit=a.precise&&Math.abs(local.y-.85)<.155&&Math.abs(local.x)<.26
  return h.distanceTo(p)
  }
 
+ radius??=botRadius
  let x=a.p.x-p.x,z=a.p.z-p.z,t=Infinity
  for(let [h,r] of [[.39,.42],[.84,.455],[1.31,.526],[1.81,.385]]){
  h*=.73*player;r=r*.73*player+radius;let y=a.p.y+h-p.y,b=x*d.x+y*d.y+z*d.z,k=r*r-x*x-y*y-z*z+b*b

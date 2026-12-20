@@ -18,6 +18,8 @@ import {indexTargets,indexBlocks,motion,floor,wall,intersect} from './motion'
 import {wave,explode,crossbow,knight,trace,shatter,animate,hand,eye} from './actors'
 import {start,stop,sound,toggle} from './audio'
 const $=id=>document.getElementById(id),hud=$('hud'),c=hud.getContext('2d'),menu=document.querySelector('main'),play=$('start')
+const zoomFov=()=>76-30*zoom
+const baseHalfFov=Math.tan(38*pi/180)
 let restart=0,land=0,rebirth=0,veil=0,victory=0,zoom=0,banner='',bannerUntil=0,remaining=120
 const respawnDelay=.65
 let budget=1,elapsedWindow=0,slow=0,framesSeen=0
@@ -180,7 +182,7 @@ function reset(){
  for(let a of actors){a.shots=a.kills=a.deaths=0;spawn(a,true)}
  $('tag').textContent=''
 }
-const at=(a,y=.985*player)=>a.p.clone().add(V(0,y,0))
+const at=(a,y=a.model?.985:.985*player)=>a.p.clone().add(V(0,y,0))
 function camera(){
  cam.position.copy(me.p);cam.position.y+=1.255*player-me.step
  cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld()
@@ -422,7 +424,7 @@ function tick(dt){
  jump-=dt;boost-=dt;fire-=dt
 }
 function render(){
- const fov=76-40*zoom-(victory>0&&age-lastKill<1.5?8*clamp((1.35-victory)*1.5,0,1):0);if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
+ const fov=zoomFov()-(victory>0&&age-lastKill<1.5?8*clamp((1.35-victory)*1.5,0,1):0);if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
  camera()
  for(let a of bots){
  let {g,body,legs,mark,shade,light}=a.model
@@ -441,9 +443,9 @@ function render(){
  a.tilt+=(accel-a.tilt)*(1-Math.exp(-elapsed*22))
  const squat=a.ground?Math.max(0,a.squat-elapsed*6):clamp(-a.v.y*.05,0,1)
  a.squat=squat
- body.position.y=Math.abs(stride)*.081-Math.max(squat,pose?.land||0)*.13
- body.rotation.z=a.tilt+(pose?.lean||0)*.45
- body.rotation.y=-(pose?.lean||0)*.62
+ body.position.y=Math.abs(stride)*.048-Math.max(squat,pose?.land||0)*.084
+ body.rotation.z=a.tilt*.56+(pose?.lean||0)*.29
+ body.rotation.y=-(pose?.lean||0)*.44
  helmet.rotation.y=-body.rotation.y
  helmet.rotation.x=-(pose?.pitch||0)*.68
  weapon.rotation.y=-body.rotation.y
@@ -453,8 +455,8 @@ function render(){
  bolt.visible=recoil<.44
  bolt.position.z=.07-.5*recoil
  if(!a.ground){
- const sweep=clamp(a.v.dot(a.forward)*.019,-.3,.36)
- legs[0].rotation.x=-.57-sweep;legs[1].rotation.x=-.29-sweep
+ const sweep=clamp(a.v.dot(a.forward)*.012,-.19,.22)
+ legs[0].rotation.x=-.46-sweep;legs[1].rotation.x=-.24-sweep
  }
  mark.visible=age<a.safe||a.lock>0&&a.target===me;mark.material.color.set(age<a.safe?0x75ffff:0xffec9a)
  mark.quaternion.copy(g.quaternion).invert().multiply(cam.quaternion)
@@ -509,7 +511,7 @@ function draw(preview=false){
  if(bots[0].dead&&(!banner||age>=bannerUntil)){c.fillStyle='#ffa18d';c.fillText(names[1]+'   '+(bots[0].dead>.001?bots[0].dead.toFixed(1):'†'),0,-y+75)}
  c.restore()
  for(let a of bots)if(!a.dead){
- let q=marker.copy(a.p);q.y+=.985*player;q.applyMatrix4(cam.matrixWorldInverse)
+ let q=marker.copy(a.p);q.y+=.985;q.applyMatrix4(cam.matrixWorldInverse)
  if(q.z<0&&Math.abs(q.x)<-q.z*.76*cam.aspect&&Math.abs(q.y)<-q.z*.76)continue
  let threat=a.lock>0&&a.target===me
  c.save();c.rotate(Math.atan2(q.x,-q.z));c.translate(0,-Math.min(x,y)*.72)
@@ -811,7 +813,7 @@ function showChat(m){
  setTimeout(()=>line.remove(),6700)
 }
 addEventListener('mousemove',e=>{if(chat.hidden&&running&&!victory&&!me.dead){
- let gain=.00072*2**((+$('sense').value-16)/5)*(1-zoom*.56);yaw-=e.movementX*gain;pitch=clamp(pitch-e.movementY*gain,-1.55,1.55)
+ let gain=.00072*2**((+$('sense').value-16)/5)*(zoom?Math.tan(zoomFov()*pi/360)/baseHalfFov:1);yaw-=e.movementX*gain;pitch=clamp(pitch-e.movementY*gain,-1.55,1.55)
 }})
 addEventListener('keydown',e=>{
  if(e.isComposing)return

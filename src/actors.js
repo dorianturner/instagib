@@ -174,16 +174,16 @@ function sculpt(g,c,path,width,depth=1){
 }
 export function knight(i){
  let g=group(),body=group(g),legs=[],mark=ring(g,0xffec9a,0,2.99,0,.29,.022,false)
- sculpt(body,iron,[V(0,.7,-.03),V(0,1.06,-.04),V(0,1.48,0),V(0,1.69,0)],[.18,.32,.27,.425,.48,.19],.79)
+ sculpt(body,iron,[V(0,.7,-.03),V(0,1.06,-.04),V(0,1.48,0),V(0,1.69,0)],[.18,.32,.27,.46,.517,.19],.79)
  for(let k of [-1,1]){
  sculpt(body,0x740b25,[V(.12*k,1.48,-.2),V(.23*k,1,-.23),V(.33*k,.63,-.33),V(.39*k,.31,-.49)],[.09,.23,.2,.125,0],.54)
  for(let j=0;j<3;j++){
  let y=1.56-j*.15
- sculpt(body,j?iron:ruby,[V(.38*k,y,.08),V(.24*k,y-.02,.247),V(.045*k,y-.14,.265)],[.01,.106,.083,0],.7)
+ sculpt(body,j?iron:ruby,[V(.42*k,y,.08),V(.26*k,y-.02,.271),V(.045*k,y-.14,.29)],[.01,.106,.083,0],.7)
  }
  }
  const faceStart=body.children.length
- ball(body,0x98152c,0,1.82,0,.352).scale.y=.39
+ ball(body,0x98152c,0,1.82,0,.352).scale.set(.373,.404,.352)
  for(let k of [-1,1]){
  rod(body,gold,V(0,1.96,.29),V(k*.25,1.96,.18),.023)
  rod(body,gold,V(0,2.15,.04),V(0,1.93,.318),.022)
@@ -195,7 +195,7 @@ export function knight(i){
  tube(body,ebony,0,.96,0,.37,.12)
  ball(body,gold,0,.97,.353,.088)
  const visorStart=body.children.length
- ball(body,0x331622,0,1.868,0,.315).scale.set(.305,.345,.32)
+ ball(body,0x331622,0,1.868,0,.315).scale.set(.322,.355,.32)
  ball(body,0xff2041,0,1.88,.232,.21,false).scale.set(.248,.077,.135)
  for(let k of [-1,1]){
  let eye=ball(body,0xfff9d2,k*.108,1.89,.356,.1,false)
@@ -208,9 +208,9 @@ export function knight(i){
  ball(body,0xffec9a,0,1.39,.37,.074,false)
  for(let k of [-1,1]){
  let leg=group(g);leg.position.set(.185*k,.86,0);legs.push(leg)
- sculpt(leg,ebony,[V(0,.06,0),V(.038*k,-.33,.081),V(0,-.59,-.04),V(0,-.79,.01)],[.12,.17,.118,.137,.08,.075]);ball(leg,iron,0,-.735,.046,.2).scale.set(.16,.135,.246);ball(leg,ruby,0,-.37,.08,.162)
- ball(body,0xcf122a,.4*k,1.51,0,.24).scale.set(.24,.211,.29)
- sculpt(body,iron,[V(.42*k,1.49,0),V(k*.5,1.16,.15),V(k*.3,1.16,.46)],[.115,.145,.091,.141,.076])
+ sculpt(leg,ebony,[V(0,.06,0),V(.038*k,-.33,.081),V(0,-.59,-.04),V(0,-.79,.01)],[.13,.184,.128,.148,.086,.08]);ball(leg,iron,0,-.735,.046,.2).scale.set(.16,.135,.246);ball(leg,ruby,0,-.37,.08,.162)
+ ball(body,0xcf122a,.431*k,1.51,0,.24).scale.set(.269,.231,.306)
+ sculpt(body,iron,[V(.46*k,1.49,0),V(k*.54,1.16,.15),V(k*.3,1.16,.46)],[.125,.156,.1,.152,.08])
  rod(body,gold,V(.172*k,2.04,0),V(.35*k,2.32,-.06),.052)
  rod(body,ebony,V(0,1.24,.65),V(k*.47,1.26,.48),.054).userData.weapon=true
  band(body,ruby,[V(k*.19,1.5,-.33),V(k*.26,1,-.41),V(k*.39,.4,-.49)],.036)
@@ -240,13 +240,21 @@ export function knight(i){
  const bolt=rod(weapon,0xffdfa0,V(0,.115,.07),V(0,.115,.79),.022,false)
  bolt.geometry=bolt.geometry.clone().applyMatrix4(new T.Matrix4().makeRotationX(pi/2)).scale(.022,.022,.72).translate(0,.115,.32).toNonIndexed()
  bolt.scale.setScalar(1);bolt.rotation.set(0,0,0);bolt.position.set(0,0,.07)
- g.scale.setScalar(.73*.85)
+ g.scale.setScalar(.73)
+ // Keep fog on the architecture without washing out distant armour.
+ const finishes=new Map([[trim,trim]])
+ for(const part of parts)for(const m of part.children)if(m.isMesh){
+ const c=m.material
+ if(!finishes.has(c))finishes.set(c,c.clone())
+ m.material=finishes.get(c)
+ m.material.fog=false
+ }
  for(let part of parts){
  let shell=group(part)
  // All parts were baked into parent coordinates, so share one outline draw per joint.
  let edges=mergeGeometries(part.children.filter(m=>m.isMesh).map(m=>m.geometry))
  let edge=new T.Mesh(edges,new T.ShaderMaterial({
- side:T.BackSide,vertexShader:`void main(){vec4 q=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);q.xy+=n.xy*(.016+.0031*abs(q.z));gl_Position=projectionMatrix*q;}`,
+ side:T.BackSide,vertexShader:`void main(){vec4 q=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);q.xy+=n.xy*(.014+.0038*abs(q.z));gl_Position=projectionMatrix*q;}`,
  fragmentShader:'void main(){gl_FragColor=vec4(1.,.23,.36,1.);}'
  }))
  shell.add(edge)
@@ -322,7 +330,7 @@ function prepare(body,legs){
  for(let node of [body,...legs])for(let m of node.children){
  m.updateMatrix()
  let geo=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()
- geo.applyMatrix4(m.matrix).translate(node.position.x,node.position.y,node.position.z).scale(.6205,.6205,.6205).translate(0,-.833,0)
+ geo.applyMatrix4(m.matrix).translate(node.position.x,node.position.y,node.position.z).scale(.73,.73,.73).translate(0,-.98,0)
  geo.computeBoundingSphere()
  let p=geo.boundingSphere.center
  add(geo,p,V().randomDirection().multiplyScalar(3+Math.random()*6).addScaledVector(p,4).add(V(0,4,0)),m.material.color.clone().multiplyScalar(2.5))
