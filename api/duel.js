@@ -1,4 +1,6 @@
 import {arenas,original,width,validMap,winner} from '../src/arenas.js'
+import {seconds} from '../src/modes.js'
+import {randomUUID} from 'node:crypto'
 import http from 'node:http'
 import {WebSocketServer, WebSocket} from 'ws'
 const now=()=>performance.now()
@@ -11,7 +13,7 @@ server.on('upgrade',(req,socket,head)=>{
  socket.setNoDelay?.(true)
  hub.handleUpgrade(req,socket,head,ws=>hub.emit('connection',ws))
 })
-const queues=[null,null]
+const queues=[[],[]],transfers=new Map()
 const send=(c,m)=>{if(c.ws.readyState===WebSocket.OPEN)c.ws.send(JSON.stringify(m))}
 const both=(r,m)=>{
  const json=JSON.stringify(m)
@@ -56,12 +58,12 @@ function ballot(c,r,m){
  if(!r.ready.every(Boolean))return
  clearTimeout(r.timer)
  if(process.env.VERCEL&&r.players.some(p=>now()-p.connected>160000))return release(r)
- startRound(r.players,r.map)
+ startRound(r.players,r.map,r.mode)
  }
 }
 function finish(r,reason){
  if(r.over)return
- r.over=true;clearTimeout(r.timer)
+ r.over=true;clearTimeout(r.timer);clearTimeout(r.rotation)
  const voting=reason==='end'&&r.players.every(p=>p.canVote)
  if(voting)r.until=now()+16000
  both(r,{op:reason,score:r.players.map(p=>p.kills),until:r.until,exclude:r.exclude})
@@ -71,22 +73,63 @@ function finish(r,reason){
  }else for(const c of r.players){c.room=null;c.ws.close(1000)}
 }
 function join(c){
- const waiting=queues[c.pool]
- if(c.room||waiting===c)return
- if(!waiting||waiting.ws.readyState!==1){queues[c.pool]=c;send(c,{op:'queue'});return}
- const players=[waiting,c]
- queues[c.pool]=null
+ const queue=queues[c.pool]
+ const index=queue.findIndex(p=>p.ws.readyState===1&&(p.mode===c.mode||p.mode==='any'||c.mode==='any'))
+ if(index<0){queue.push(c);send(c,{op:'queue'});return}
+ const players=[queue.splice(index,1)[0],c]
+ const mode=players.find(p=>p.mode!=='any')?.mode??(Math.random()<.5?'duel':'deathmatch')
  const legacy=players.some(p=>!p.saints)
- startRound(players,players.every(p=>p.canVote)?winner(players.map(p=>p.preferred),Math.random,legacy?3:-1):0)
+ startRound(players,players.every(p=>p.canVote)?winner(players.map(p=>p.preferred),Math.random,legacy?3:-1):0,mode)
 }
-function startRound(players,map){
- const start=now()+1300,r={players,start,map,arena:(players[0].pool?arenas:original)[map],exclude:players.every(p=>p.saints)?map:3}
+function startRound(players,map,mode,checkpoint){
+ const time=now(),elapsed=checkpoint?checkpoint.elapsed+Date.now()-checkpoint.at:-1300
+ const start=time-elapsed,duration=seconds(mode)*1000
+ const r={players,start,map,mode,duration,arena:(players[0].pool?arenas:original)[map],exclude:players.every(p=>p.saints)?map:3}
  players.forEach((p,id)=>{
  p.room=r;p.id=id;p.kills=0
- place(p,r.arena.starts[id],start)
- send(p,{op:'match',id,start,map})
+ const state=checkpoint?.players[id]
+ place(p,state?.pos??r.arena.starts[id],state?time:start)
+ if(state){
+ p.kills=state.kills;p.dead=state.dead
+ for(const key of ['next','safe','revive'])p[key]=start+state[key]
+ p.lastArrival=start+checkpoint.elapsed
+ }
+ send(p,{op:state?'resumed':'match',id,start,map,mode})
  })
- r.timer=setTimeout(()=>finish(r,'end'),121300)
+ r.timer=setTimeout(()=>finish(r,'end'),duration-elapsed)
+ // Leave headroom for voting and the next connection on a 300s host.
+ if(process.env.VERCEL&&mode==='deathmatch'){
+ const delay=Math.min(...players.map(p=>p.connected+235000-time))
+ if(delay<duration-elapsed)r.rotation=setTimeout(()=>rotate(r),Math.max(1,delay))
+ }
+}
+// Both peers must return the same short-lived checkpoint on fresh sockets.
+// These sockets never enter the public matchmaking pool.
+function rotate(r){
+ if(r.over)return
+ clearTimeout(r.timer);r.over=true
+ const players=r.players.map(p=>({pos:p.pos,kills:p.kills,dead:p.dead,
+ next:p.next-r.start,safe:p.safe-r.start,revive:(p.revive??r.start)-r.start}))
+ both(r,{op:'transfer',key:randomUUID(),at:Date.now(),elapsed:now()-r.start,map:r.map,players})
+ for(const p of r.players){p.room=null;p.ws.close(1000)}
+}
+function resume(c,id,s){
+ if(![0,1].includes(id)||typeof s?.key!=='string'||s.key.length!==36||
+ !validMap(s.map)||!Number.isFinite(s.at)||Math.abs(Date.now()-s.at)>10000||
+ !(Number.isFinite(s.elapsed)&&s.elapsed>=0&&s.elapsed<600000)||
+ !Array.isArray(s.players)||s.players.length!==2||!s.players.every(p=>vector(p?.pos)&&
+ Number.isInteger(p.kills)&&p.kills>=0&&p.kills<20&&typeof p.dead==='boolean'&&
+ [p.next,p.safe,p.revive].every(Number.isFinite)))return c.ws.close(1008)
+ c.pool=1;c.saints=c.canVote=c.modern=true;c.id=id
+ const peer=transfers.get(s.key)
+ if(!peer||peer.ws.readyState!==1){
+ c.checkpoint=s;transfers.set(s.key,c)
+ c.timeout=setTimeout(()=>c.ws.close(1012),2200)
+ return
+ }
+ if(peer.id===id||JSON.stringify(s)!==JSON.stringify(peer.checkpoint))return c.ws.close(1008)
+ clearTimeout(peer.timeout);transfers.delete(s.key);peer.checkpoint=null
+ startRound(id?[peer,c]:[c,peer],s.map,'deathmatch',s)
 }
 function receive(c,data,binary){
  const t=now(),r=c.room
@@ -96,7 +139,11 @@ function receive(c,data,binary){
  let m
  try{m=JSON.parse(data)}catch{return}
  if(m?.op==='ping'&&Number.isFinite(m.at))return send(c,{op:'pong',at:m.at,t})
- if(m?.op==='join'&&!c.room){if(queues.includes(c))return;c.pool=Number(m.version===5);c.saints=c.pool===1||m.version===4;c.canVote=c.saints||m.version===3;c.modern=c.canVote||m.version===2;c.preferred=validMap(m.map)?m.map:null;return join(c)}
+ if(m?.op==='resume'&&c.pool===undefined)return resume(c,m.id,m.state)
+ if(m?.op==='join'&&c.pool===undefined){
+ c.pool=Number(m.version===5)
+ c.mode=c.pool&&['any','deathmatch'].includes(m.mode)?m.mode:'duel'
+ c.saints=c.pool===1||m.version===4;c.canVote=c.saints||m.version===3;c.modern=c.canVote||m.version===2;c.preferred=validMap(m.map)?m.map:null;return join(c)}
  if(r?.over)return ballot(c,r,m)
  if(r&&m?.op==='chat'&&typeof m.text==='string'){
  if(t<(c.nextChat||0))return
@@ -104,7 +151,7 @@ function receive(c,data,binary){
  if(text){c.nextChat=t+450;both(r,{op:'chat',id:c.id,text})}
  return
  }
- if(!r||t<r.start||t>=r.start+120000)return
+ if(!r||t<r.start||t>=r.start+r.duration)return
  const foe=r.players[1-c.id]
  if(m?.op==='spawn'&&c.dead&&t>=c.revive){
  const positions=[...r.arena.starts,...r.arena.spawns]
@@ -156,7 +203,10 @@ hub.on('connection',ws=>{
  ws.on('error',()=>ws.terminate())
  ws.on('close',()=>{
  clearTimeout(refresh)
- if(queues[c.pool]===c)queues[c.pool]=null
+ clearTimeout(c.timeout)
+ if(c.checkpoint&&transfers.get(c.checkpoint.key)===c)transfers.delete(c.checkpoint.key)
+ const queue=queues[c.pool],index=queue?.indexOf(c)
+ if(index>=0)queue.splice(index,1)
  if(c.room?.over)release(c.room)
  else if(c.room)finish(c.room,'left')
  })

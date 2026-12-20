@@ -1,7 +1,8 @@
 import {listen,water,strike,release,reflection,remoteShot} from './room'
 import {particles,resetFX,wake,foot,impact,burst,runnels} from './effects'
 import {bloody} from './impacts'
-import {medals} from './medals'
+import {seconds,modeName} from './modes'
+import {medals,longshotDistance} from './medals'
 import {enqueue,resetMedals,paintMedals,primeIcons,recap} from './insignia'
 import {reward} from './audio'
 const collection=new Map()
@@ -20,7 +21,8 @@ import {start,stop,sound,toggle} from './audio'
 const $=id=>document.getElementById(id),hud=$('hud'),c=hud.getContext('2d'),menu=document.querySelector('main'),play=$('start')
 const zoomFov=()=>76-30*zoom
 const baseHalfFov=Math.tan(38*pi/180)
-let restart=0,land=0,rebirth=0,veil=0,victory=0,zoom=0,banner='',bannerUntil=0,remaining=120
+let mode='duel',searchMode='any'
+let restart=0,land=0,rebirth=0,veil=0,victory=0,zoom=0,banner='',bannerUntil=0,remaining=seconds(mode)
 const respawnDelay=.65,botRespawnDelay=1.1
 let budget=1,elapsedWindow=0,slow=0,framesSeen=0
 let quality=.8,width,height,ratio,running=false,done=false,keys={},yaw=0,pitch=0,age=0,kick=0,hit=0,flash=0,wind=0,jump=0,boost=0,fire=0,side=0,walk=0,streak=0
@@ -179,7 +181,7 @@ function reset(){
  for(const h of aimHistory)h.t=-10
  flourish=airUntil=airShot=0;closeChat();feed.replaceChildren()
  spawnPending=false
- restart=land=rebirth=veil=0;fadeLights(10);ignite(-5);launch(V(),-5);victory=0;remaining=120;zoom=0;banner='';bannerUntil=0;clean();marks=[];age=kick=hit=flash=wind=0;events=[];frames=[];done=false;keys={};animate(10)
+ restart=land=rebirth=veil=0;fadeLights(10);ignite(-5);launch(V(),-5);victory=0;remaining=seconds(mode);zoom=0;banner='';bannerUntil=0;clean();marks=[];age=kick=hit=flash=wind=0;events=[];frames=[];done=false;keys={};animate(10)
  for(let a of actors){a.shots=a.kills=a.deaths=0;spawn(a,true)}
  $('tag').textContent=''
 }
@@ -204,10 +206,11 @@ function networkEvent(m){
  if(m.op==='winner'){setWinner(m.map,m.votes);return}
  if(m.op==='departed'){
  if(done||victory){setWinner(chosen??myVote??active,[])}
- else if(online&&running)net.connect(active)
+ else if(online&&running)net.connect(active,searchMode)
  return
  }
  if(m.op==='match'){
+ mode=m.mode??'duel'
  loadMap(m.map??0)
  reset();duel=true;names[1]='Rival';veil=1;notice=''
  enterDuel(arenas[active].starts[0],0);enterDuel(arenas[active].starts[1],1)
@@ -337,11 +340,11 @@ function kill(a,victim,d,point,played=false,air=false,facts=null){
  banner=awards[0]||'';bannerUntil=age+1.65+.38*(awards.length-1)
  revenge=false
  const ground=burst(centre,d,head,victim.lowHit,info.fast)
- explode(centre,victim.model.g.rotation.y,d,ground,info.fast,lowFX,head,info.distance>=32)
+ explode(centre,victim.model.g.rotation.y,d,ground,info.fast,lowFX,head,info.distance>=longshotDistance)
  if(info.flying)wave(centre,2.8,0xff7850,true)
  if(info.closeCall||info.broken>=5)wave(centre,4,0xff244b)
  if(info.thread)shatter(info.thread,false)
- if(info.thread||info.quick||info.distance>=32)wave(point,2.1,0xc4ebff)
+ if(info.thread||info.quick||info.distance>=longshotDistance)wave(point,2.1,0xc4ebff)
  if(info.air&&info.flying){
  wave(centre,3.3,0xffce61,false,1)
  wave(centre,3.3,0xffce61,false,-1)
@@ -384,7 +387,7 @@ function tick(dt){
  if(victory>0){victory-=dt;me.cd-=dt;flash=Math.max(0,flash-dt);age+=dt;zoom*=Math.exp(-dt*7);animate(age-lastKill<1.5?dt*.48:dt);hit=Math.max(0,hit-dt);kick=Math.max(0,kick-6*dt);if(victory<=0)finish();return}
  if(!rebirth&&!spawnPending)veil=Math.max(0,veil-dt*3.25)
  if(duel&&net.elapsed()<0){jump=boost=fire=0;return}
- age+=dt;remaining=Math.max(0,120-(duel?net.elapsed()/1000:age))
+ age+=dt;remaining=Math.max(0,seconds(mode)-(duel?net.elapsed()/1000:age))
  if(!duel&&remaining<.000001){remaining=0;victory=1.35;return}
  const look=aimHistory[sample++%48];look.t=age;look.y=yaw;look.p=pitch
  zoom+=((keys.ShiftLeft&&!me.dead?1:0)-zoom)*(1-Math.exp(-dt*30))
@@ -498,7 +501,7 @@ function draw(preview=false){
   c.textAlign='center';board()
  if(online){
  c.font='19px BoltDigits,Georgia';c.fillStyle='#ffe5ab'
- c.fillText(duel?('Duel   '+net.rtt+' ms'):net.status+'   ·   Warm-up',x-116,38-y)
+ c.fillText(duel?(modeName(mode)+'   '+net.rtt+' ms'):net.status+'   ·   Warm-up',x-116,38-y)
  if(duel&&net.elapsed()<0||!duel&&notice&&age<noticeUntil){
  c.font='32px BoltDigits,Georgia'
  c.fillText(duel?'Match found':notice,0,-y*.31)
@@ -706,9 +709,16 @@ $('nextBot').onclick=()=>{style=(style+1)%styles.length;paintSetup()}
 $('cancelBot').onclick=()=>$('setup').hidden=true
 $('fight').onclick=()=>{
  try{localStorage.setItem('vesper.bot',JSON.stringify({style}))}catch{}
- $('setup').hidden=true;setupPending=false;online=false;loadMap(practice);reset();play.click()
+ $('setup').hidden=true;setupPending=false;online=false;mode=$('modePicker').value;loadMap(practice);reset();play.click()
 }
-$('find').onclick=()=>{setupPending=false;online=true;loadMap(winner([]));reset();play.click()}
+$('find').onclick=()=>$('search').hidden=false
+$('cancelSearch').onclick=()=>$('search').hidden=true
+for(const option of $('search').querySelectorAll('[data-mode]'))option.onclick=()=>{
+ $('search').hidden=true
+ searchMode=option.dataset.mode
+ mode=searchMode==='any'?'duel':searchMode
+ setupPending=false;online=true;loadMap(winner([]));reset();play.click()
+}
 let chosen=null,myVote=null,voteClock
 const voteButtons=arenas.map((m,i)=>{
  const b=document.createElement('button')
@@ -808,7 +818,7 @@ document.addEventListener('pointerlockchange',async()=>{
  if(generation!==lockGeneration||document.pointerLockElement!==hud)return
  if(online&&!duel){
  if(again&&net.ballot)net.send({op:'ready'})
- else net.connect(active)
+ else net.connect(active,searchMode)
  }
  $('find').hidden=true
  running=true;menu.classList.add('away');$('results').classList.remove('show');last=performance.now()
@@ -912,6 +922,6 @@ primeIcons();reset();resize()
  particles(.001,bots[0]);kick=1;render();kick=0;animate(10);clean();resetFX();render()
  addEventListener('resize',resize);requestAnimationFrame(loop)
 if(location.hash==='#inspect')window.inspectGame={
- state:()=>({map:active,chosen,bot:duel?null:brain.info(),styleId,lowFX,bowPose:[...bow.g.position.toArray(),...bow.g.quaternion.toArray()],flourish,airUntil,online,duel,status:net.status,rtt:net.rtt,buffer:net.jitter,coast:net.coast,gaps:net.gaps,received:net.received,id:net.id,age,done,streak,remaining,banner,awards,collection:[...collection],zoom,blood:bloodVertices(),bolts:count(),marks,frames,events,running,yaw,pitch,actors:actors.map(a=>({p:a.p.toArray(),v:a.v.toArray(),ground:a.ground,dead:a.dead,safe:a.safe,shots:a.shots,kills:a.kills,deaths:a.deaths})),calls:gl.info.render.calls}),
+ state:()=>({mode,searchMode,map:active,chosen,bot:duel?null:brain.info(),styleId,lowFX,bowPose:[...bow.g.position.toArray(),...bow.g.quaternion.toArray()],flourish,airUntil,online,duel,status:net.status,rtt:net.rtt,buffer:net.jitter,coast:net.coast,gaps:net.gaps,received:net.received,id:net.id,age,done,streak,remaining,banner,awards,collection:[...collection],zoom,blood:bloodVertices(),bolts:count(),marks,frames,events,running,yaw,pitch,actors:actors.map(a=>({p:a.p.toArray(),v:a.v.toArray(),ground:a.ground,dead:a.dead,safe:a.safe,shots:a.shots,kills:a.kills,deaths:a.deaths})),calls:gl.info.render.calls}),
  advance:s=>{for(let i=0;i<s*120&&running;i++)tick(1/120);render()}
 }

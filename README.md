@@ -11,7 +11,7 @@
   &nbsp; · &nbsp; <a href="CREDITS.md">Credits</a>
 </p>
 
-**BOLT** is a first-person instagib duel across four gothic arenas. Bait a shot from behind a pillar, kick off the wall, and catch your rival reloading. The first player to 20 kills wins. If the two-minute clock runs out, the higher score wins.
+**BOLT** is a first-person instagib duel across four gothic arenas. Bait a shot from behind a pillar, kick off the wall, and catch your rival reloading. The first player to 20 kills wins. Duel lasts up to two minutes and Deathmatch up to ten. If time runs out, the higher score wins.
 
 <table>
 <tr>
@@ -47,11 +47,11 @@ Streak effects, medals and flourishes are cosmetic. They change neither fire rat
 
 Vote between the three other arenas on the results screen. The most votes win. A split picks randomly between the tied maps. Online voting lasts up to 16 seconds. Once both players vote, the remaining time drops to three seconds or less. You can change your vote until the countdown ends. With no votes, all three alternatives are eligible. Both players choose **Play next** to continue together. In practice your choice decides immediately.
 
-**Find match** starts a warm-up against adaptive Maw on a uniformly random arena. The first duel uses one of the two warm-up maps, chosen at random if they differ. Bot practice keeps its own map selection. When a human joins, the score resets and a fresh two-minute duel begins. The public queue pairs whoever is waiting. There are no private rooms.
+**Find match** offers Duel, Deathmatch or Any mode. Searching starts a warm-up against adaptive Maw on a uniformly random arena. The first duel uses one of the two warm-up maps, chosen at random if they differ. Bot practice keeps its own map selection. When a human joins, the score resets and a fresh match begins. The queue pairs the oldest compatible players. Two Any mode players get a random mode. Rematches keep the same rules. There are no private rooms.
 
-**Play bots** lets you pick an arena and a rival. All seven opponents share one adaptive difficulty with warm-up. After each bot elimination the game adjusts reaction time, tracking, aim error and movement, targeting roughly four bot kills per five player kills. The estimate carries across rematches and resets on reload. Human duels never affect it.
+**Play bots** lets you pick a mode, arena and rival. All seven opponents share one adaptive difficulty with warm-up. After each bot elimination the game adjusts reaction time, tracking, aim error and movement, targeting roughly four bot kills per five player kills. The estimate carries across rematches and resets on reload. Human duels never affect it.
 
-Hover or focus the medals after a match to see their requirements. Headshot, Crotchshot, Longshot (32 units), Flickshot and Killstreak (every three kills in one life) can stack on a single shot, except for the two mutually exclusive hit zones.
+Hover or focus the medals after a match to see their requirements. Headshot, Crotchshot, Longshot (38 units), Flickshot and Killstreak (every three kills in one life) can stack on a single shot, except for the two mutually exclusive hit zones.
 
 Most rivals circle at mid-range. Use cover to break the orbit, or bait a short push by firing first.
 
@@ -110,7 +110,7 @@ Open [127.0.0.1:8766](http://127.0.0.1:8766). If the port is busy, set `PORT=887
 <details>
 <summary><strong>Deployment and multiplayer</strong></summary>
 
-Import the repository root into Vercel using the Other preset. [vercel.json](vercel.json) sets the build command, static output and London region. The [duel server](api/duel.js) handles WebSocket upgrades at `/api/duel`. To check a deployment, open two browser sessions, select **Find match** in both, and verify that the clocks and scores agree.
+Import the repository root into Vercel using the Other preset. [vercel.json](vercel.json) sets the build command, static output and London region. The [duel server](api/duel.js) handles WebSocket upgrades at `/api/duel`. To check a deployment, open two browser sessions, select **Find match → Any mode** in both, and verify that the clocks and scores agree.
 
 The queue and rooms live in memory. Players on different function instances cannot meet. A disconnect or timeout can end a match. For a shared queue, run one persistent Node server, proxy secure WebSocket traffic to `/api/duel`, and set `GAME_ORIGIN` to the exact HTTPS game origin. Build the client with `BOLT_RELAY` set to the public `wss://` URL including the endpoint. Keep credentials out of this URL.
 

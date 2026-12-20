@@ -20,7 +20,8 @@ for(const hz of [120,144,240]){
  assert.ok(a.v.z>0&&a.v.z<16.275)
 }
 }
-assert.deepEqual(medals({air:true,flying:true,head:true,distance:36}),['Headshot','Longshot'])
+assert.deepEqual(medals({distance:37.99}),[])
+assert.deepEqual(medals({air:true,flying:true,head:true,distance:38}),['Headshot','Longshot'])
 assert.deepEqual(medals({streak:1,distance:10}),[])
 assert.deepEqual(medals({broken:5,low:true,streak:2}),['Crotchshot'])
 assert.deepEqual(medals({streak:6,flick:true}),['Flickshot','Killstreak'])

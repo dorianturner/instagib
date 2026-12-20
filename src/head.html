@@ -63,8 +63,8 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:12px;t
 #tint{height:32px;width:60px;background:#160e0a;border:1px solid #af7940;cursor:pointer}
 #outline{width:24px;height:22px}
 #customize{border-block:1px solid #8d583d;padding:.36em 0}
-article:has(#setup:not([hidden])) nav{display:none}
-#setup{background:#0d080ab8;padding:1vw;border-block:1px solid #ae7842;animation:rise .23s ease}
+article:has(#search:not([hidden])) nav,article:has(#setup:not([hidden])) nav{display:none}
+#search,#setup{background:#0d080ab8;padding:1vw;border-block:1px solid #ae7842;animation:rise .23s ease}
 #opponent{display:grid;grid-template-columns:15% 1fr 15%;align-items:center;margin:2vh 0}
 #opponent button{font:34px Georgia;width:100%;padding:0}
 #botName{font-weight:400;font-size:clamp(25px,2.55vw,46px);line-height:1.15}
@@ -97,7 +97,7 @@ article:has(#setup:not([hidden])) nav{display:none}
 #collection canvas{position:static;display:block;width:clamp(32px,7vh,64px);height:auto}
 #collection b{position:absolute;right:0;bottom:0;font:16px BoltDigits,Georgia;color:#ffefcb;text-shadow:0 2px 3px black,0 0 4px black}
 @keyframes mint{from{opacity:0;transform:translateY(-10px) rotate(-14deg) scale(1.2)}}
-#mapPicker{font:inherit;background:#170f15;color:#ffdb99;border:1px solid #835c3d;width:80%;padding:.2em;text-align:center;margin-bottom:1vh;cursor:pointer}
+#modePicker,#mapPicker{font:inherit;background:#170f15;color:#ffdb99;border:1px solid #835c3d;width:80%;padding:.2em;text-align:center;margin-bottom:1vh;cursor:pointer}
 #results>div{width:min(820px,94vw);max-height:98vh;overflow:auto}
 #outcome{font-size:clamp(36px,9vh,100px)}
 #score{font-size:clamp(28px,6vh,70px)}
@@ -111,15 +111,21 @@ article:has(#setup:not([hidden])) nav{display:none}
 #ballot small{position:absolute;right:7px;top:5px;color:#ffdf85}
 #rematch:disabled{opacity:.36;cursor:default}
 #rematch,#return{padding:.36em 0;margin:.3em auto}
-#setup{max-height:78vh;overflow:auto}
+#search,#setup{max-height:78vh;overflow:auto}
 </style><body><canvas id=screen></canvas><div id=edges></div><canvas id=hud></canvas>
 <div id=messages><div id=feed aria-live=polite></div><input hidden id=chat placeholder="Duel chat" maxlength=140 autocomplete=off aria-label="Duel chat"></div>
 <main><article><h1>BOLT</h1>
 <svg viewBox="0 0 400 50" fill="none" stroke="#f2b971"><path d="M0 24H152L188 16L200 4L212 16L248 24H400M104 29H161L192 25L200 48L208 25L239 29H296M170 13L200 24L230 13M200 4V48"/><path d="M200 13L206 23L200 36L194 23Z" fill="#f05320"/></svg>
 <nav><b id=tag></b><button id=find>Find match</button><button id=start>Play bots</button><button id=settings>Settings</button><button id=controls>Controls</button><button id=home hidden>Main menu</button><small id=note></small></nav>
+<div id=search hidden>
+<button data-mode=any>Any mode</button>
+<button data-mode=duel>Duel · 2 min</button>
+<button data-mode=deathmatch>Deathmatch · 10 min</button>
+<button id=cancelSearch>Back</button></div>
 <div id=setup hidden>
+<select id=modePicker aria-label="Mode"><option value=duel>Duel · 2 min</option><option value=deathmatch>Deathmatch · 10 min</option></select>
 <div id=opponent><button id=prevBot aria-label="Previous opponent">‹</button><div><strong id=botName></strong><small id=style></small></div><button id=nextBot aria-label="Next opponent">›</button></div>
-<select id=mapPicker aria-label="Arena"></select><button id=fight>Start duel</button><button id=cancelBot>Back</button></div>
+<select id=mapPicker aria-label="Arena"></select><button id=fight>Start match</button><button id=cancelBot>Back</button></div>
 <div id=options hidden><section id=guide><kbd>W A S D</kbd>Move<kbd>Space</kbd>Jump / Respawn<kbd>Right click</kbd>Rocket jump<kbd>Left Shift</kbd>Zoom<kbd>Left click</kbd>Fire / Respawn<kbd>R / Esc</kbd>Bot restart / Menu<kbd>M / N</kbd>Mute / Next track<kbd>F</kbd>Flourish<kbd>Enter</kbd>Duel chat</section>
 <div id=sliders><div id=steps><button value=1 aria-pressed=true>1%</button><button value=5>5%</button><button value=10>10%</button></div><div class=setting>Sensitivity<input id=sense type=range min=2 max=30 value=16></div><div class=setting>Effects<input id=fx type=range min=0 max=100 value=70></div><div class=setting>Music<input id=music type=range min=0 max=100 value=36></div><div class=setting>Resolution<input id=res type=range min=50 max=100 value=80 step=5></div><button id=song></button><button id=customize>Crosshair</button></div>
 <section id=sight hidden>
