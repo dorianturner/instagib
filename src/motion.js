@@ -1,4 +1,4 @@
-import {arenas,width as W,height as H,player,launchSpeed} from './arenas'
+import {arenas,width as W,height as H,player,launchSpeed,gravity,boostCooldown} from './arenas'
 import {steer} from './steer'
 import {Box3,Matrix4,Ray} from 'three'
 import {support,castStone} from './surface'
@@ -185,7 +185,7 @@ export function motion(a,wish,jump,boost,dt){
  if(boost&&a.boost<=0){
  v.copy(boost).multiplyScalar(-launchSpeed)
  a.turn=0;a.impulse=.115
- a.boost=.66;a.grace=-1;a.ground=false;a.launched=true
+ a.boost=boostCooldown;a.grace=-1;a.ground=false;a.launched=true
  }
  a.boost-=dt
  steer(a,wish,dt)
@@ -242,7 +242,7 @@ export function motion(a,wish,jump,boost,dt){
  }
  for(let b of local)if(b.y0>p.y+head-.002&&overlaps(b,p,r))top=Math.min(top,b.y0-head)
  if(v.y<=0)bottom=support(p,bottom,a.ground?.45*H:0,top)
- v.y-=32*dt;p.y+=dt*v.y
+ v.y-=gravity*dt;p.y+=dt*v.y
  if(p.y>top){p.y=top;v.y=Math.min(0,v.y)}
  a.ground=p.y<=bottom||(ground&&v.y<=0&&p.y-bottom<.34)
  if(a.ground){if(v.y< -8)a.landed=true;p.y=bottom;v.y=0}

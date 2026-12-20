@@ -1,6 +1,6 @@
 // The controller receives observations, never keyboard or mouse state.
 // All distances are arena units and durations are simulation seconds.
-import {player,launchSpeed,width,height as scaleY} from './arenas.js'
+import {player,gravity,boostCooldown,launchSpeed,width,height as scaleY} from './arenas.js'
 import {Vector3} from 'three'
 const V=(...p)=>new Vector3(...p)
 const up=V(0,1,0),clamp=(x,l,h)=>Math.min(h,Math.max(l,x))
@@ -230,13 +230,13 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  // check and collision solver used by the player have final say.
  function arc(a,eye,dest){
  const dir=dest.clone().sub(a.p),h=dir.y;dir.y=0
- const r=dir.length(),disc=launchSpeed**4-32*(32*r*r+2*launchSpeed**2*h)
+ const r=dir.length(),disc=launchSpeed**4-gravity*(gravity*r*r+2*launchSpeed**2*h)
  if(disc<0||r<.1)return null
- const tangent=(launchSpeed**2+Math.sqrt(disc))/(32*r)
+ const tangent=(launchSpeed**2+Math.sqrt(disc))/(gravity*r)
  dir.normalize();dir.y=tangent;dir.normalize()
  for(let j=1;j<=5;j++){
  const dt=j*.095,q=eye.clone().addScaledVector(dir,launchSpeed*dt)
- q.y-=16*dt*dt
+ q.y-=.5*gravity*dt*dt
  const ray=q.sub(eye),len=ray.length()
  if(wall(eye,ray.normalize())<len-.15)return null
  }
@@ -376,13 +376,13 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  const room=wall(eye,ceiling)-.52
  if(room>3.6){
  const rise=Math.min(room,clamp(height+3.2-a.p.y,4,16))
- const vertical=Math.sqrt(64*rise)/launchSpeed
+ const vertical=Math.sqrt(2*gravity*rise)/launchSpeed
  lift.copy(wish)
  if(lift.lengthSq()<.01)lift.set(-view.z,0,view.x)
  lift.setLength(-Math.sqrt(1-vertical*vertical));lift.y=-vertical
  if(near(eye,lift)){
  launch=lift;landing=null;jump=false
- nextBoost=t+.66
+ nextBoost=t+boostCooldown
  log('botBoost','orbit')
  if(!a.ground){airChain=true;log('chain')}
  }
@@ -438,10 +438,10 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena,war
  const lag=t-last.t
  const lead=arc ? lag+.113 : Math.min(.56,lag+1.55/spring+.067)*(predict+(aerial&&last.ground ? .07 : 0))
  pred.copy(last.p).addScaledVector(last.v,lead)
- if(!last.ground)pred.y-=16*lead*lead
+ if(!last.ground)pred.y-=.5*gravity*lead*lead
  // A finite difference measures velocity slightly before the sample.
  // Forecast gravity from there, allowing for the turn and trigger delay.
- if(arc)pred.y=Math.max(.96*player,pred.y-.74*lead)
+ if(arc)pred.y=Math.max(.96*player,pred.y-.74*(gravity/32)*lead)
  const r=eye.distanceTo(last.p)
  if(aerial&&!a.ground&&!last.ground)pred.y+=.4*Math.max(0,.9-pred.y)
  const lateral=last.v.x**2+last.v.z**2

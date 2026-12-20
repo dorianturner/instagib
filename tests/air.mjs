@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {Vector3,Ray} from 'three'
+import {gravity,boostCooldown} from '../src/arenas.js'
 import {controller} from '../src/bot.js'
 const V=(...p)=>new Vector3(...p)
 function sample(warmup,launch,strafe){
@@ -19,8 +20,8 @@ function sample(warmup,launch,strafe){
  }})
  brain.spawn(a,0)
  for(let i=0;i<120*150;i++){
- const t=i/120,u=t%(launch/16+.24)
- b.p.set(strafe?7*Math.sin(t*1.58):0,Math.max(0,u*(launch-16*u)),0)
+ const t=i/120,u=t%(2*launch/gravity+.24)
+ b.p.set(strafe?7*Math.sin(t*1.58):0,Math.max(0,u*(launch-.5*gravity*u)),0)
  b.ground=b.p.y===0
  a.cd-=1/120;brain.tick(a,b,t,1/120)
  }
@@ -47,7 +48,7 @@ function hover(surface,clearance,ground){
  motion(a,w,j,l,dt){
  if(l){
  assert.ok(a.boost<=0&&l.y<0&&Math.abs(l.length()-1)<1e-6)
- a.boost=.66;launches++
+ a.boost=boostCooldown;launches++
  }
  a.boost-=dt
  }})

@@ -6,7 +6,7 @@ import {enqueue,resetMedals,paintMedals,primeIcons,recap} from './insignia'
 import {reward} from './audio'
 const collection=new Map()
 let awards=[]
-import {width as span,height as rise,player,arenas,validMap,winner} from './arenas'
+import {width as span,height as rise,player,boostCooldown,arenas,validMap,winner} from './arenas'
 import {controller,styles,adaptiveSkill} from './bot'
 import {network} from './network'
 import {atmosphere,launch,ignite,update,remnant,disturb} from './ambience'
@@ -61,7 +61,8 @@ gl.autoClear=false
 gl.info.autoReset=false
 const bow=crossbow(),actors=[-1,0].map(i=>({i,p:V(),v:V(),forward:V(),model:i<0?null:knight(i)})),me=actors[0],bots=actors.slice(1)
 indexTargets(bots[0].model.targets)
-const tossDuration=.78
+const manualToss=.78,killToss=.52,killStyles=[0,1,5,3]
+let tossDuration=manualToss
 let styleId=0,manual=0,lowFX=false,perfect=false,revenge=false,heads=0,chain=0
 let lastDust=-10,zoomAt=-10,nearAt=-10,nearSide=0,lastKill=-10,flourish=0,airUntil=0,airShot=0,shotSeq=0,predicted=0
 let online=false,duel=false,spawnPending=false,notice='',noticeUntil=0
@@ -325,6 +326,9 @@ function kill(a,victim,d,point,played=false,air=false,facts=null){
  const centre=at(victim)
  release(centre);remnant(centre,age)
  const info=facts||snapshot(d,point.distanceTo(cam.position),victim)
+ // Start only after a confirmed kill, including ordinary body hits.
+ styleId=killStyles[(me.kills-1)%killStyles.length]
+ flourish=tossDuration=killToss
  lastKill=age
  head=victim.headHit;heads=head?heads+1:0;chain++
  awards=medals({...info,head,heads,low:victim.lowHit,chain,streak:streak+1})
@@ -468,8 +472,11 @@ function render(){
  lightFrame(age);update(age,lowFX)
  bow.update(me.cd,kick,Math.sin(walk*1.6)*.006-.03*Math.sin(land*14.28),side,clamp(me.v.length()/30,0,1),1-flourish/tossDuration,styleId,streak,age,perfect,lowFX)
  gl.info.reset();gl.clear();gl.render(scene,cam)
- if(zoom<.999&&(!me.dead||me.dead>respawnDelay-.25)){
- bow.g.position.y-=zoom*.93+(me.dead?(respawnDelay-me.dead)*3:0)
+ // While scoped, let the toss rise into the right edge and fall out again.
+ const scopedToss=flourish>0&&tossDuration===killToss
+ if((zoom<.999||scopedToss)&&(!me.dead||me.dead>respawnDelay-.25)){
+ const lift=scopedToss?Math.sin(pi*flourish/killToss)**2:0
+ bow.g.position.y-=zoom*(.93-.57*lift)+(me.dead?(respawnDelay-me.dead)*3:0)
  gl.clearDepth();gl.render(hand,eye)}
  draw()
 }
@@ -547,7 +554,7 @@ function draw(preview=false){
  if(me.cd>0){
  c.strokeStyle='#fff2ce';c.beginPath();c.arc(0,0,19,pi*1.31,pi*(1.31+.38*(1-me.cd/.54)));c.stroke()
  }
- c.strokeStyle=me.boost>0?'#ddbf94':'#ffd16a';c.beginPath();c.arc(0,0,19,pi*.31,pi*(.31+.38*clamp(1-me.boost/.66,0,1)));c.stroke()
+ c.strokeStyle=me.boost>0?'#ddbf94':'#ffd16a';c.beginPath();c.arc(0,0,19,pi*.31,pi*(.31+.38*clamp(1-me.boost/boostCooldown,0,1)));c.stroke()
  if(streak>1){
  c.fillStyle='#ffcb79';for(let j=0;j<Math.min(7,streak);j++)c.fillRect(6*j-(Math.min(7,streak)-1)*3-1,29,2,5)
  }
@@ -837,7 +844,7 @@ addEventListener('keydown',e=>{
  e.preventDefault();keys={};fire=boost=jump=0;chat.hidden=false;chat.focus({preventScroll:true});return
  }
  if(e.code==='ShiftLeft')zoomAt=age
- if(e.code==='KeyF'&&!me.dead&&!victory&&!flourish){styleId=manual++%7;flourish=tossDuration}
+ if(e.code==='KeyF'&&!me.dead&&!victory&&!flourish){styleId=manual++%7;flourish=tossDuration=manualToss}
  if(e.code==='Space'&&me.dead){requestRespawn();return}
  keys[e.code]=true
  if(e.code==='Space')jump=.14
