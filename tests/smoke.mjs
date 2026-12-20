@@ -29,6 +29,24 @@ try{
  const echo=Promise.all([message(a),message(b)])
  a.send(JSON.stringify({op:'chat',id:y.id,text:'  Good shot!  '}))
  for(const m of await echo)assert.deepEqual(m,{op:'chat',id:x.id,text:'Good shot!'})
+ // Relay a real run past the history ring wrap, then confirm a hit.
+ await new Promise(resolve=>setTimeout(resolve,1350))
+ const packets=Array.from({length:55},(_,i)=>new Float32Array([i*6,i*.09,0,22,15,0,0,0,1]))
+ for(const packet of packets){
+ const forwarded=once(b,'message',{signal:AbortSignal.timeout(1500)})
+ a.send(packet)
+ const [data,binary]=await forwarded
+ assert.ok(binary);assert.deepEqual(data,Buffer.from(packet.buffer))
+ }
+ const shots=Promise.all([message(a),message(b)])
+ // No shield break on a rejected stale duplicate.
+ a.send(packets[0])
+ a.send(JSON.stringify({op:'shot',seq:1,stamp:340,from:[4.86,1,22],point:[0,1,-22],hit:1}))
+ for(const m of await shots){assert.equal(m.op,'shot');assert.ok(m.shield);assert.equal(m.hit,0)}
+ await new Promise(resolve=>setTimeout(resolve,740))
+ const returnShots=Promise.all([message(a),message(b)])
+ b.send(JSON.stringify({op:'shot',seq:2,from:[0,1,-22],point:[4.86,1,22],hit:1}))
+ for(const m of await returnShots)assert.equal(m.hit,1)
  const left=message(a);b.close();assert.equal((await left).op,'left')
  console.log('Audio manifest and WebSocket pairing passed')
 }finally{a?.terminate();b?.terminate();server.close()}

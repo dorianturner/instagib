@@ -54,13 +54,29 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:12px;t
 #feed b{color:#ffbe73;margin-right:6px}
 #chat{width:100%;padding:8px 10px;border:0;border-bottom:1px solid #f9c187;background:#100913e3;color:#fff1d0;outline:none;font:17px Georgia}
 @keyframes fadeChat{0%,80%{opacity:1}100%{opacity:0}}
+#aimPreview{display:block;position:static;width:100%;height:82px;background:radial-gradient(ellipse,#493f3e,#191a21 74%);border-block:1px solid #93623b;margin-bottom:1em}
+#sight{display:block;text-align:left;padding:.25em 0}
+#sight select{color:#ffe1af;font:inherit;border:1px solid #8d583d;background:#21161a;padding:.15em .4em}
+#sight label{display:flex;align-items:center;justify-content:space-between;margin:.6em 0}
+#tint{height:32px;width:60px;background:#160e0a;border:1px solid #af7940;cursor:pointer}
+#outline{width:24px;height:22px}
+#customize{border-block:1px solid #8d583d;padding:.36em 0}
 </style><body><canvas id=screen></canvas><div id=edges></div><canvas id=hud></canvas>
 <div id=messages><div id=feed aria-live=polite></div><input hidden id=chat placeholder="Duel chat" maxlength=140 autocomplete=off aria-label="Duel chat"></div>
 <main><article><h1>Vesper</h1>
 <svg viewBox="0 0 400 50" fill="none" stroke="#f2b971"><path d="M0 24H152L188 16L200 4L212 16L248 24H400M104 29H161L192 25L200 48L208 25L239 29H296M170 13L200 24L230 13M200 4V48"/><path d="M200 13L206 23L200 36L194 23Z" fill="#f05320"/></svg>
 <nav><b id=tag></b><button id=find>Find match</button><button id=start>Play bots</button><button id=settings>Settings</button><button id=controls>Controls</button><button id=home hidden>Main menu</button><small id=note></small></nav>
 <div id=options hidden><section id=guide><kbd>W A S D</kbd>Move<kbd>Space</kbd>Jump / Respawn<kbd>Right click</kbd>Rocket jump<kbd>Left Shift</kbd>Zoom<kbd>Left click</kbd>Fire / Respawn<kbd>R / Esc</kbd>Bot restart / Menu<kbd>M / N</kbd>Mute / Next track<kbd>F</kbd>Flourish<kbd>Enter</kbd>Duel chat</section>
-<div id=sliders><div id=steps><button value=1 aria-pressed=true>1%</button><button value=5>5%</button><button value=10>10%</button></div><div class=setting>Sensitivity<input id=sense type=range min=2 max=30 value=16></div><div class=setting>Effects<input id=fx type=range min=0 max=100 value=70></div><div class=setting>Music<input id=music type=range min=0 max=100 value=36></div><div class=setting>Resolution<input id=res type=range min=50 max=100 value=80 step=5></div><button id=song></button></div>
+<div id=sliders><div id=steps><button value=1 aria-pressed=true>1%</button><button value=5>5%</button><button value=10>10%</button></div><div class=setting>Sensitivity<input id=sense type=range min=2 max=30 value=16></div><div class=setting>Effects<input id=fx type=range min=0 max=100 value=70></div><div class=setting>Music<input id=music type=range min=0 max=100 value=36></div><div class=setting>Resolution<input id=res type=range min=50 max=100 value=80 step=5></div><button id=song></button><button id=customize>Crosshair</button></div>
+<section id=sight hidden>
+<canvas id=aimPreview width=600 height=164></canvas>
+<label>Shape<select id=shape><option>Ring</option><option>Dot</option><option>Cross</option><option>Ring + dot</option></select></label>
+<label>Colour<input id=tint type=color value="#4bff50"></label>
+<div class=setting>Size<input type=range id=radius min=2 max=12 value=4></div>
+<div class=setting>Width<input type=range id=weight min=1 max=4 value=2></div>
+<label>Outline<input id=outline type=checkbox checked></label>
+<button id=resetSight>Reset</button>
+</section>
 <button id=back>Back</button></div></article></main>
 <div id=results><div><div id=outcome></div>
 <svg viewBox="0 0 400 50" fill="none" stroke="currentColor"><path d="M0 25H156L200 9L244 25H400M86 30H170L200 42L230 30H314M200 0V50"/><path fill="currentColor" d="M200 12L208 25L200 38L192 25Z"/></svg>

@@ -422,9 +422,11 @@ function draw(){
  c.stroke();c.restore()
  }
  if(!me.dead){
- c.lineWidth=1.7;c.strokeStyle=me.cd>0?'#f8dba8':'#fff'
- for(let i=0;i<4;i++){c.rotate(pi/2);c.beginPath();c.moveTo(6+kick*4,0);c.lineTo(11+kick*5,0);c.stroke()}
- c.fillStyle='#fff';c.fillRect(-1,-1,2,2)
+ reticle(c)
+ c.lineWidth=1.7
+ if(me.cd>0){
+ c.strokeStyle='#fff2ce';c.beginPath();c.arc(0,0,19,pi*1.31,pi*(1.31+.38*(1-me.cd/.54)));c.stroke()
+ }
  c.strokeStyle=me.boost>0?'#ddbf94':'#ffd16a';c.beginPath();c.arc(0,0,19,pi*.31,pi*(.31+.38*clamp(1-me.boost/.66,0,1)));c.stroke()
  if(streak>1){
  c.save()
@@ -452,14 +454,65 @@ function draw(){
  c.fillRect(0,0,width,height)
  }
 }
+// The preview and HUD use the same shape in CSS pixels.
+const sightKeys=['shape','tint','radius','weight','outline']
+let sight
+function reticle(ctx){
+ const {shape,tint,radius:r,weight:w,outline}=sight
+ ctx.save()
+ for(let k=outline?1:0;k>=0;k--){
+ ctx.fillStyle=ctx.strokeStyle=k?'#07090bcc':tint
+ ctx.lineWidth=w+2*k
+ if(shape.startsWith('Ring')){
+ ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.stroke()
+ }
+ if(shape==='Cross'){
+ ctx.beginPath()
+ for(let i=0;i<4;i++){ctx.rotate(pi/2);ctx.moveTo(3-k,0);ctx.lineTo(3+2*r+k,0)}
+ ctx.stroke()
+ }
+ if(shape==='Dot'||shape==='Ring + dot'){
+ ctx.beginPath();ctx.arc(0,0,(shape==='Dot'?r:w*.55)+k,0,TAU);ctx.fill()
+ }
+ }
+ ctx.restore()
+}
+function updateSight(){
+ sight={shape:$('shape').value,tint:$('tint').value,radius:+$('radius').value,weight:+$('weight').value,outline:$('outline').checked}
+ const canvas=$('aimPreview'),ctx=canvas.getContext('2d')
+ canvas.width=2*(canvas.clientWidth||300)
+ ctx.setTransform(2,0,0,2,canvas.width/2,82);reticle(ctx)
+ try{localStorage.setItem('vesper.sight',JSON.stringify(sight))}catch{}
+}
+try{
+ const data=JSON.parse(localStorage.getItem('vesper.sight'))
+ if(data)for(const key of sightKeys){
+ if(key==='outline')$(key).checked=!!data[key]
+ else if(key!=='shape'||Array.from($('shape').options).some(o=>o.value===data.shape))$(key).value=data[key]
+ }
+}catch{}
+$('customize').onclick=()=>{$('sliders').hidden=true;$('sight').hidden=false;updateSight()}
+$('resetSight').onclick=()=>{
+ for(const key of sightKeys){
+ const input=$(key)
+ if(key==='shape')input.selectedIndex=0
+ else if(key==='outline')input.checked=true
+ else input.value=input.defaultValue
+ input.dispatchEvent(new Event('input'))
+ }
+}
+for(const key of sightKeys)$(key).addEventListener('input',updateSight)
+addEventListener('resize',()=>{if(!$('sight').hidden)updateSight()})
+updateSight()
 // Choose a shared percent grid. Sensitivity always uses whole units.
 let gridStep=1
-for(let id of ['sense','fx','music','res']){
+for(let id of ['sense','fx','music','res','radius','weight']){
+ const units=['sense','radius','weight'].includes(id)
  const bar=$(id),row=bar.parentElement,label=row.firstChild.textContent
  bar.setAttribute('aria-label',label)
  const out=document.createElement('output')
  function change(dir){
- let step=id==='sense'?1:gridStep
+ let step=units?1:gridStep
  bar.value=+bar.value+dir*step
  bar.dispatchEvent(new Event('input'));bar.dispatchEvent(new Event('change'))
  }
@@ -468,12 +521,12 @@ for(let id of ['sense','fx','music','res']){
  e.preventDefault();change(['ArrowRight','ArrowUp'].includes(e.key)?1:-1)
  }
  })
- bar.addEventListener('pointerdown',()=>{bar.step=id==='sense'?1:gridStep;paint();window.addEventListener('pointerup',()=>{bar.step=1;bar.dispatchEvent(new Event('input'));bar.dispatchEvent(new Event('change'))},{once:true})})
+ bar.addEventListener('pointerdown',()=>{bar.step=units?1:gridStep;paint();window.addEventListener('pointerup',()=>{bar.step=1;bar.dispatchEvent(new Event('input'));bar.dispatchEvent(new Event('change'))},{once:true})})
  bar.addEventListener('lostpointercapture',()=>{bar.step=1})
  function paint(){
  let ratio=(bar.value-bar.min)/(bar.max-bar.min)
  bar.style.setProperty('--fill',ratio*100+'%')
- out.value=bar.value+(id==='sense'?'':'%')
+ out.value=bar.value+(units?'':'%')
  }
  function arrow(dir){
  let b=document.createElement('button')
@@ -491,11 +544,11 @@ for(let b of document.querySelectorAll('#steps button')){
  }
 }
 function panel(controls){
- $('options').hidden=false;$('guide').hidden=!controls;$('sliders').hidden=controls
+ $('sight').hidden=true;$('options').hidden=false;$('guide').hidden=!controls;$('sliders').hidden=controls
 }
 $('controls').onclick=()=>panel(true)
 $('settings').onclick=()=>panel(false)
-$('back').onclick=()=>$('options').hidden=true
+$('back').onclick=()=>{if(!$('sight').hidden)panel(false);else $('options').hidden=true}
 $('res').onchange=()=>{quality=+$('res').value/100;resize()}
 $('home').onclick=()=>{net.close();online=duel=false;names[1]='Maw';notice='';reset();$('home').hidden=true;$('find').hidden=false;play.textContent='Play bots';$('options').hidden=true;render()}
 function showResults(on){
@@ -577,7 +630,7 @@ function loop(now){
  if(running){
  if(inspecting){frames.push(Math.round(dt*1000));if(frames.length>600)frames.shift()}
  while(dt>0&&running){let s=Math.min(dt,1/120);tick(s);dt-=s}
- if(duel&&net.live)net.sync(me,bots[0],yaw)
+ if(duel&&net.live)net.sync(me,bots[0],yaw,now)
  render()
  }
  requestAnimationFrame(loop)
@@ -588,6 +641,6 @@ reset();resize()
  lodge(V(0,2,16),V(0,-1,0));render();animate(10);clean();render()
  addEventListener('resize',resize);requestAnimationFrame(loop)
 if(location.hash==='#inspect')window.inspectGame={
- state:()=>({bowPose:[...bow.g.position.toArray(),...bow.g.quaternion.toArray()],flourish,airUntil,online,duel,status:net.status,rtt:net.rtt,buffer:net.jitter,id:net.id,age,done,streak,remaining,banner,zoom,blood:bloodVertices(),bolts:count(),marks,frames,events,running,yaw,pitch,actors:actors.map(a=>({p:a.p.toArray(),v:a.v.toArray(),ground:a.ground,dead:a.dead,safe:a.safe,shots:a.shots,kills:a.kills,deaths:a.deaths})),calls:gl.info.render.calls}),
+ state:()=>({bowPose:[...bow.g.position.toArray(),...bow.g.quaternion.toArray()],flourish,airUntil,online,duel,status:net.status,rtt:net.rtt,buffer:net.jitter,coast:net.coast,gaps:net.gaps,received:net.received,id:net.id,age,done,streak,remaining,banner,zoom,blood:bloodVertices(),bolts:count(),marks,frames,events,running,yaw,pitch,actors:actors.map(a=>({p:a.p.toArray(),v:a.v.toArray(),ground:a.ground,dead:a.dead,safe:a.safe,shots:a.shots,kills:a.kills,deaths:a.deaths})),calls:gl.info.render.calls}),
  advance:s=>{for(let i=0;i<s*120&&running;i++)tick(1/120);render()}
 }

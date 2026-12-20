@@ -49,3 +49,19 @@ F tosses the crossbow through a full backflip. Shooting cancels the flourish imm
 Enter opens text chat during a human duel. Press Enter again to send or submit an empty line to cancel. Movement and firing inputs are disabled while typing. Chat stays within the current pair. The server limits messages to 140 characters and one per 450 ms. Messages disappear from the display after 6.7 seconds.
 
 Open extras/bolts.html for the shot, reload and near miss players. Open extras/sounds.html locally to review external sound references and save your preferences. No preview audio is bundled. Clear rights before using any game recordings.
+
+## Crosshair
+
+Settings → Crosshair previews a ring, dot, cross or ring with dot. Change colour, size, line width and outline. These settings persist in this browser where local storage is available. Reset restores the small green ring.
+
+## Network changes
+
+- Host the duel function in London to shorten the observed UK route. Keep a single region because each instance owns its queue.
+- Timestamp movement with the animation frame that drove physics. Keep a 60 Hz send schedule across refresh rates, skip missed slots, and cap pending movement bytes at both ends. Chat, shots and spawns still use the reliable ordered connection.
+- Reuse a fixed 40-entry relay history. Read pose fields directly from binary buffers, check squared displacement and velocity, and preserve shot validation.
+- Track both packet transit and arrival gaps. Expand the playback buffer quickly under jitter and release the extra delay gradually. Limit playback clock adjustments instead of rewinding.
+- Interpolate between poses using endpoint velocities, with slope limits to avoid overshooting stops and reversals. Let stable motion continue briefly across missing packets. Brake earlier during abrupt manoeuvres.
+- Recover from late packets using the previous visible velocity and a bounded correction rate. Clear old motion at respawn. Keep local movement independent of opponent packet timing.
+- Append #inspect to the game URL to read inspectGame.state() in the browser console. The buffer and coast fields are milliseconds, gaps counts receive intervals over 55 ms, and received counts accepted poses since the last reset.
+
+Run npm run build and npm test to exercise the relay, pose history, shield, shot, cadence, backpressure, reversal, wall, stale sample and spawn cases. To compare the previous client, run git show 80600dc:src/network.js > /tmp/before.js and node tests/playback.mjs /tmp/before.js src/network.js. The severe case injects 145 and 110 ms stalls into a constant-speed replay. Buffering trades extra opponent display delay for continuity. A long TCP stall can still freeze movement.

@@ -15,7 +15,8 @@ const send=(c,m)=>{if(c.ws.readyState===WebSocket.OPEN)c.ws.send(JSON.stringify(
 const both=(r,m)=>{for(const c of r.players)send(c,m)}
 const vector=a=>Array.isArray(a)&&a.length===3&&a.every(n=>Number.isFinite(n)&&Math.abs(n)<150)
 function place(c,pos,time){
- c.dead=false;c.safe=time+2000;c.next=time;c.lastStamp=-1;c.lastFire=-Infinity;c.hist=[{t:time,p:pos}];c.pos=pos
+ c.dead=false;c.safe=time+2000;c.next=time;c.lastStamp=-1;c.lastFire=-Infinity;c.hist=Array.from({length:40},()=>({t:-Infinity,p:[0,0,0]}))
+ c.hist[0]={t:time,p:pos};c.pos=pos;c.index=0;c.lastArrival=time
 }
 function finish(r,reason){
  if(r.over)return
@@ -65,7 +66,7 @@ function receive(c,data,binary){
  if(Math.hypot(...m.from.map((v,i)=>v-c.pos[i]))>5)return
  c.safe=0;c.lastFire=fired;c.next=Math.max(t-65,c.next)+535
  // The shooter's rendered mesh supplies contact; check it against recent opponent motion.
- const plausible=foe.hist.some(h=>(t-h.t<360||h===foe.hist.at(-1))&&Math.hypot(h.p[0]-m.point[0],h.p[2]-m.point[2])<1.36&&m.point[1]>h.p[1]-.72&&m.point[1]<h.p[1]+2.7)
+ const plausible=foe.hist.some(h=>(t-h.t<360||h.p===foe.pos)&&Math.hypot(h.p[0]-m.point[0],h.p[2]-m.point[2])<1.36&&m.point[1]>h.p[1]-.72&&m.point[1]<h.p[1]+2.7)
  const hit=!foe.dead&&t>=foe.safe&&plausible&&[1,2,3].includes(m.hit)?m.hit:0
  if(hit){foe.dead=true;foe.revive=t+650;c.kills++}
  both(r,{op:'shot',id:c.id,seq:Number.isSafeInteger(m.seq)?m.seq:0,from:m.from,point:m.point,hit,shield:!!m.hit&&t<foe.safe,t})
@@ -73,18 +74,21 @@ function receive(c,data,binary){
  return
  }
  if(!r||data.length!==36||c.dead||t<r.start)return
- const v=Array.from({length:8},(_,i)=>data.readFloatLE(i*4+4))
- if(!v.every(Number.isFinite)||Math.abs(v[0])>36||v[1]<-.1||v[1]>26||Math.abs(v[2])>31||Math.hypot(...v.slice(3,6))>65||Math.abs(v[6])>7)return
- const last=c.hist.at(-1)
+ // Read the binary packet in place and reuse all 40 history slots.
+ const x=data.readFloatLE(4),y=data.readFloatLE(8),z=data.readFloatLE(12)
+ const vx=data.readFloatLE(16),vy=data.readFloatLE(20),vz=data.readFloatLE(24)
+ if(!(Math.abs(x)<=36&&y>=-.1&&y<=26&&Math.abs(z)<=31&&vx*vx+vy*vy+vz*vz<=4225&&Math.abs(data.readFloatLE(28))<=7&&Number.isFinite(data.readFloatLE(32))))return
  const stamp=c.modern?data.readFloatLE(0):t-r.start
  if(!Number.isFinite(stamp)||stamp<0||stamp<=c.lastStamp||stamp>t-r.start+500)return
- const interval=c.lastStamp<0?t-last.t:Math.max(t-last.t,stamp-c.lastStamp)
- if(Math.hypot(v[0]-last.p[0],v[1]-last.p[1],v[2]-last.p[2])>2.5+.042*interval)return
- c.lastStamp=stamp
- c.pos=v.slice(0,3);c.hist.push({p:c.pos,t})
- if(c.hist.length>40)c.hist.shift()
+ const interval=c.lastStamp<0?t-c.lastArrival:Math.max(t-c.lastArrival,stamp-c.lastStamp)
+ const dx=x-c.pos[0],dy=y-c.pos[1],dz=z-c.pos[2]
+ if(dx*dx+dy*dy+dz*dz>(2.5+.042*interval)**2)return
+ c.lastStamp=stamp;c.lastArrival=t
+ c.index=(c.index+1)%c.hist.length
+ const h=c.hist[c.index]
+ h.t=t;c.pos=h.p;h.p[0]=x;h.p[1]=y;h.p[2]=z
  const other=r.players[1-c.id].ws
- if(other.readyState===1&&other.bufferedAmount<144){
+ if(other.readyState===1&&other.bufferedAmount<72){
  if(!c.modern||!r.players[1-c.id].modern)data.writeFloatLE(t-r.start,0)
  other.send(data,{binary:true,compress:false})
  }
