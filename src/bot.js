@@ -1,0 +1,399 @@
+// The controller receives observations, never keyboard or mouse state.
+// All distances are arena units and durations are simulation seconds.
+import {Vector3} from 'three'
+const V=(...p)=>new Vector3(...p)
+const up=V(0,1,0),clamp=(x,l,h)=>Math.min(h,Math.max(l,x))
+const rand=(a,b)=>a+Math.random()*(b-a),sign=()=>Math.random()<.5?-1:1
+export const levels=[
+ // reaction, tracking frequency, angular speed, error, prediction, movement, learning
+ ['Apprentice',.35,9,4,.64,.53,.23,0],
+ ['Duelist',.26,14,6,.36,.77,.54,.28],
+ ['Knight',.19,19,8,.24,.88,.78,.49],
+ ['Revenant',.15,24,10,.16,.94,.96,.66]
+]
+export const styles=[
+ // name, spacing, aggression, air, cover, patience, feints, trim
+ ['Maw',7,1,.45,.22,.25,.23,0xff3c37],
+ ['Vesper',14,.58,1,.24,.56,.45,0xff89c8],
+ ['Wraith',13,.44,.52,1,.68,.65,0xa78cff],
+ ['Rook',20,.29,.66,.83,.8,.28,0xffbd59],
+ ['Thorn',12,.42,.43,.84,.63,1,0xff6186],
+ ['Havoc',8,.95,.96,.11,.08,.53,0xff7524],
+ ['The Saint',17,.35,.28,.61,1,.19,0xffeed0]
+]
+const routes=[V(0,0,0)]
+for(const k of [-1,1]){
+ routes.push(V(0,0,k*22),V(17*k,5.6,0),V(29*k,8.6,0),V(0,19.05,18*k))
+ for(const j of [-1,1])routes.push(V(k*10,12.15,j*4),V(k*19,6.5,j*26),V(k*28,3.4,j*15),V(k*13,0,j*12),V(k*4.7,1.65,j*17))
+}
+const nearest=q=>routes.reduce((a,b)=>q.distanceToSquared(a)<q.distanceToSquared(b)?a:b)
+export function controller(level,style,{wall,cast,near,motion,fire,log}){
+ const [name,delay,spring,turn,spread,predict,skill,learn]=levels[level]
+ const [persona,range,aggro,air,cover,patience,trick]=styles[style]
+ const habits={dodge:0,high:0,jump:0,rush:0,trigger:0,spacing:14,spawnBoost:0}
+ const heat=new Map(),avoid=new Map()
+ let mood=0,streak=0,life=0,spawnAt=0,wrong=0
+ const learnFrom=(key,value)=>habits[key]+=(value-habits[key])*learn
+ let obs=[],heard=[],last,noise,seen,nextSense,nextPlan,nextMove,task,until,side,goal,commit,draw,hold,peek,coverSpot,route,routeUntil,stuck,lastPos,lastCheck,ready,post,contact,tracked,airborne,flourish
+ const view=V(),rate=V(),drift=V(),wish=V(),pred=V(),temp=V()
+ let jump=false,launch=null,nextBoost=0,landing=null,flight=0,airChain=false,hesitate=0,scan=0,peekHigh=false,escape=0,flank=null,flankEnd=0,peekAgain=false
+ function spawn(a,t){
+ flank=null;flankEnd=escape=0;scan=t;nextBoost=life=t;landing=null;airChain=false;hesitate=0;obs=[];heard=[];last=noise=commit=post=route=coverSpot=null
+ seen=false;nextSense=nextPlan=nextMove=ready=until=routeUntil=hold=peek=draw=0
+ side=sign();task='search';stuck=0;lastPos=a.p.clone();lastCheck=t
+ contact=tracked=-100;airborne=false;flourish=0
+ goal=V(0,1,0);view.copy(goal).sub(a.p).normalize();a.forward.copy(view);rate.set(0,0,0)
+ drift.set(0,0,0);wish.set(0,0,0);jump=false;launch=null
+ a.lock=0;a.target=null;a.cd=0;a.aiPose={pitch:0,lean:0,land:0,flip:0,raise:0}
+ }
+ function playerSpawn(t){
+ learnFrom('spawnBoost',0);spawnAt=scan=t;last=noise=post=commit=null;seen=false;obs=[];heard=[];contact=-100;until=ready=0;task='search';route=null
+ }
+ function result(won,a,t){
+ streak=won?Math.max(1,streak+1):Math.min(-1,streak-1)
+ mood=clamp(mood*.55+(won?.52:-.52),-1,1)
+ if(!won){
+ const spot=nearest(a.p);avoid.set(spot,t+9)
+ wrong=streak<=-2?1:0
+ }else{
+ if(!a.ground||streak>1)flourish=t+.76
+ until=0;route=null;seen=false;last=null;obs=[];heard=[];commit=null
+ }
+ }
+ function hear(kind,p,a,t){
+ if(a.dead)return
+ const distance=a.p.distanceTo(p),radius={shot:49,boost:36,land:19,spawn:70}[kind]
+ if(distance>radius)return
+ const fuzz=(.8+distance*.14)*(1.25-skill*.48)
+ const q=p.clone().add(V(rand(-fuzz,fuzz),rand(-.4,.4),rand(-fuzz,fuzz)))
+ if(kind==='spawn'){
+ // Only a quadrant, like the direction indicator the player gets.
+ q.set(Math.round(q.x/16)*16,0,Math.round(q.z/16)*16)
+ }
+ heard.push({kind,p:q,t,at:t+delay+distance/340})
+ }
+ function perceive(a,b,t,eye){
+ if(t>=nextSense){
+ nextSense=t+1/30-.001
+ const p=b.p.clone();p.y+=.96
+ const d=p.clone().sub(eye),r=d.length();d.normalize()
+ const focus=d.dot(view)
+ const visible=!b.dead&&r<58&&focus>-.14&&!cast(eye,d,r-.24)
+ const due=t+delay+(focus<.48?.095:0)
+ obs.push({at:Math.max(due,obs.at(-1)?.at||0),t,visible,p,ground:b.ground,safe:b.safe>t})
+ }
+ while(heard.length&&heard[0].at<=t){
+ const e=heard.shift()
+ noise=e
+ if(e.kind==='shot'){
+ ready=e.t+.54;until=0;nextPlan=0
+ if(seen&&last){
+ post={p:last.p.clone(),t:e.t,right:V(-view.z,0,view.x).normalize(),dist:last.p.distanceTo(eye)}
+ learnFrom('trigger',Number(e.t-contact<.45))
+ }
+ }
+ if(e.kind==='boost'&&e.t-spawnAt<2.3)learnFrom('spawnBoost',1)
+ if(!seen)route=null
+ }
+ while(obs.length&&obs[0].at<=t){
+ const s=obs.shift()
+ if(!s.visible){seen=false;continue}
+ const fresh=!last||s.t-last.t>.18
+ s.v=fresh?V():s.p.clone().sub(last.p).multiplyScalar(1/(s.t-last.t)).clampLength(0,35)
+ if(!fresh)s.v.lerp(last.v,.16)
+ if(fresh){
+ contact=s.t;draw=t;nextPlan=0;route=null;flank=null
+ if(task!=='peek'&&task!=='bait')until=0
+ }
+ if(!s.ground&&!airborne&&last&&s.t-last.t<.12)learnFrom('jump',1)
+ airborne=!s.ground
+ if(s.t-tracked>.42){
+ tracked=s.t;learnFrom('high',Number(s.p.y>5));learnFrom('spacing',s.p.distanceTo(eye))
+ if(s.ground)learnFrom('jump',0)
+ const spot=nearest(s.p)
+ heat.set(spot,Math.min(6,(heat.get(spot)||0)*.75+learn*4))
+ }
+ if(post&&s.t-post.t>.26){
+ if(s.t-post.t<.55){
+ learnFrom('dodge',clamp(s.p.clone().sub(post.p).dot(post.right)/3,-1,1))
+ learnFrom('rush',Number(s.p.distanceTo(eye)<post.dist-1.4))
+ }
+ post=null
+ }
+ seen=true;last=s;noise=null;scan=t
+ }
+ }
+ function patrol(a,t){
+ let best=-Infinity
+ for(const p of routes){
+ const r=p.distanceTo(a.p)
+ if(r<5||p===route||p.y>a.p.y+14)continue
+ const high=p.y>5
+ const score=rand(0,6)-Math.abs(16-r)*.23+(heat.get(p)||0)+(high?air*5-3+habits.high:0)
+ + (p.y>11&&style===3?3:0)-(avoid.get(p)>t?7:0)-(p.y>15&&skill<.5?8:0)-Math.min(1,(t-scan)/4)*.24*Math.hypot(p.x,p.z)
+ if(score>best){best=score;goal.copy(p)}
+ }
+ route=nearest(goal);routeUntil=t+rand(1.05,2.05)
+ }
+ // Score reachable lateral lanes. Store a covered point for the return half of a peek.
+ function findCover(eye,to){
+ let best=-Infinity,spot=null
+ const n=to.clone().sub(eye);n.y=0;n.normalize()
+ for(const k of [-1,1])for(const a of [.85,1.5,2.2]){
+ const v=n.clone().applyAxisAngle(up,k*a)
+ const space=Math.min(7,wall(eye,v)-.65)
+ if(space<1.6)continue
+ for(const scale of [.52,1]){
+ const q=eye.clone().addScaledVector(v,space*scale),d=to.clone().sub(q)
+ const len=d.length()
+ if(wall(q,d.normalize())>=len-.25)continue
+ const score=-space*scale+(k===side?1:0)
+ if(score>best){best=score;spot=q}
+ }
+ }
+ return spot
+ }
+ function decide(a,t,eye,r){
+ const vulnerable=ready>t,loading=a.cd>.11
+ const bold=aggro+.21*mood+(wrong&&Math.random()<.42?.29:0)
+ const high=style===3&&a.p.y<5&&t>=nextBoost
+ const blocked=!!coverSpot
+ const pick=[
+ ['rush',bold*1.28+(vulnerable?1.7:0)+(r>20?.7:0)-(loading?.85:0)],
+ ['break',loading?1.43+cover:0],
+ ['bait',!loading&&!vulnerable&&r>6?trick+.5+habits.trigger*.57:0],
+ ['perch',high?1.35:0],
+ ['peek',blocked&&!vulnerable?cover*1.45+.42+habits.rush*.4:0],
+ ['vault',a.boost<=0&&t>=nextBoost?air*(1.1+skill)+(vulnerable?.42:0):0],
+ ['duel',.76+patience*.54],
+ ['reverse',r<8?.65+trick:0]
+ ]
+ let best=-Infinity
+ for(const [key,w] of pick)if(w>0){
+ const score=w+rand(0,.7)-(key===task?.38:0)
+ if(score>best){best=score;task=key}
+ }
+ until=t+rand(.32,.82)
+ if(task==='break')until=t+Math.max(.2,a.cd-.06)
+ if(task==='bait'||task==='peek'){
+ peek=t+rand(.13,.27);until=peek+rand(.26,.44)
+ peekHigh=Math.random()<trick*.65;peekAgain=!peekHigh&&Math.random()<trick*.75
+ }
+ if(task==='reverse')side*=-1
+ if(task==='rush'&&Math.random()<trick*.22)hesitate=t+rand(.09,.17)
+ log('plan',task)
+ }
+ // Solve the high ballistic arc for a 30 unit/s impulse. The same surface
+ // check and collision solver used by the player have final say.
+ function arc(a,eye,dest){
+ const dir=dest.clone().sub(a.p),h=dir.y;dir.y=0
+ const r=dir.length(),disc=900**2-32*(32*r*r+1800*h)
+ if(disc<0||r<.1)return null
+ const tangent=(900+Math.sqrt(disc))/(32*r)
+ dir.normalize();dir.y=tangent;dir.normalize()
+ for(let j=1;j<=5;j++){
+ const dt=j*.095,q=eye.clone().addScaledVector(dir,30*dt)
+ q.y-=16*dt*dt
+ const ray=q.sub(eye),len=ray.length()
+ if(wall(eye,ray.normalize())<len-.15)return null
+ }
+ dir.negate()
+ return near(eye,dir)?dir:null
+ }
+ function plan(a,t,eye){
+ const r=last?last.p.distanceTo(eye):100
+ const fresh=last&&t-last.t<1.75
+ if(t-lastCheck>.34){
+ stuck=lastPos.distanceTo(a.p)<.75&&wish.lengthSq()>.1?stuck+1:0
+ lastPos.copy(a.p);lastCheck=t
+ if(stuck){side*=-1;route=null;escape=t+.31}
+ }
+ if(t>=nextMove){
+ side=Math.random()<.8?-side:side
+ nextMove=t+rand(.13,.64)*(1.17-skill*.41)
+ hold=t+(Math.random()<.12+trick*.10?rand(.09,.18):0)
+ drift.set(rand(-1,1),rand(-.82,.82),rand(-1,1))
+ }
+ const attack=seen&&r<24
+ if(attack&&(t>=until||["listen","intercept","ambush","search"].includes(task))){
+ coverSpot=findCover(eye,last.p)
+ decide(a,t,eye,r)
+ }
+ if(!attack&&!(t<until&&['break','peek','bait'].includes(task))){
+ if(noise&&t-noise.t<(noise.kind==='spawn'?3.1:2.1)&&(!fresh||noise.t>last.t)){
+ task='listen';goal.copy(noise.p)
+ }else if(fresh){
+ task=t-last.t<.64&&habits.rush+cover>1.02?'ambush':'intercept'
+ goal.copy(last.p).addScaledVector(last.v,Math.min(.68,t-last.t+.22))
+ }else{
+ task='search'
+ if(!route||t>routeUntil||a.p.distanceTo(goal)<3)patrol(a,t)
+ }
+ }else if(last){
+ goal.copy(last.p)
+ if(task==='perch')goal.set(a.p.x<0?-10:10,12.15,a.p.z<0?-4:4)
+ if(peekAgain&&task==='peek'&&t>peek+.16&&t<until){
+ peek=t+.15;until=peek+.3;peekAgain=false
+ }
+ if(coverSpot&&(task==='break'||(task==='peek'||task==='bait')&&t<peek))goal.copy(coverSpot)
+ }
+ // Approach from an oblique angle if the last sighting is behind cover.
+ if(task==='intercept'&&!seen&&r>5){
+ if(!flank||t>flankEnd){
+ const axis=goal.clone().sub(a.p);axis.y=0;axis.normalize()
+ let score=-Infinity
+ for(const turn of [-1.26,-.68,.68,1.26]){
+ const v=axis.clone().applyAxisAngle(up,turn)
+ const space=Math.min(wall(eye,v)-.7,7)
+ if(space<2)continue
+ const q=eye.clone().addScaledVector(v,space),ray=goal.clone().sub(q),len=ray.length()
+ const value=(wall(q,ray.normalize())>len-.2?8:0)+space-len*.42
+ if(value>score){score=value;flank=q}
+ }
+ flankEnd=t+.48
+ }
+ if(flank&&flank.distanceTo(eye)>1.8)goal.copy(flank)
+ }
+ const delta=goal.clone().sub(a.p),rise=delta.y;delta.y=0
+ const dist=delta.length();delta.normalize()
+ const strafe=V(-delta.z,0,delta.x)
+ wish.copy(delta)
+ if(task==='ambush')wish.setScalar(0)
+ else if(attack&&task!=='perch'&&!(coverSpot&&goal.equals(coverSpot))){
+ let forward=clamp((dist-range+(habits.spacing-14)*.16)*.18,-.68,.78)
+ if(task==='rush')forward=1
+ if(task==='duel'&&style===3&&a.p.y>4&&r>11)forward=0
+ if(task==='break'||task==='reverse')forward=-.88
+ if(dist<3.6)forward=-1
+ wish.multiplyScalar(forward).addScaledVector(strafe,side*(task==='rush'?.4:1))
+ if(task==='bait'&&t<peek)wish.negate()
+ if(hold>t&&task==='duel')wish.setScalar(0)
+ }
+ if(style===3&&attack&&a.p.y>4&&task==='duel'&&a.ground)wish.setScalar(0)
+ if(t<hesitate||coverSpot&&goal.equals(coverSpot)&&dist<.8)wish.setScalar(0)
+ wish.normalize()
+ let obstruction=wish.lengthSq()?wall(eye,wish):100
+ if(obstruction<2.7||t<escape){
+ let best=-Infinity,chosen=wish.clone()
+ for(const angle of [.55,-.55,1.1,-1.1,1.58,-1.58,2.3,-2.3]){
+ const option=wish.clone().applyAxisAngle(up,angle*side)
+ const score=Math.min(8,wall(eye,option))+.9*option.dot(delta)-Math.abs(angle)*1.1
+ if(score>best){best=score;chosen.copy(option)}
+ }
+ wish.copy(chosen)
+ }
+ jump=a.ground&&(obstruction<1.55||stuck>0||Math.random()<(.003+air*air*skill*.04))
+ if(a.ground){airChain=false;landing=null}
+ if(landing&&t<flight&&!a.ground){
+ const steer=landing.clone().sub(a.p);steer.y=0
+ if(steer.length()<1.5)wish.setScalar(0)
+ else wish.copy(steer.normalize())
+ }else landing=null
+ const high=rise>2.8&&dist<25&&(!attack||task==='perch'||task==='vault')
+ if(a.boost<=0&&t>nextBoost&&(a.ground||!airChain&&a.v.y<3&&skill>.45&&a.p.y<15&&!landing)&&!commit&&t>life+.28){
+ const vertical=task==='vault'||high||stuck>=2||obstruction<2.4&&a.ground||(task==='peek'||task==='bait')&&t>=peek&&peekHigh
+ const dodge=attack&&a.p.y<12&&(task==='break'||ready>t)&&Math.random()<skill*air*air*.33
+ if(vertical||dodge){
+ const dest=high?goal:a.p.clone().addScaledVector(wish,rand(7,16))
+ launch=arc(a,eye,dest)
+ if(launch&&high&&!dodge){landing=dest.clone();flight=t+1.93}
+ if(a.p.y>12&&!high)launch=null
+ // Push off a wall when escaping a corner, retaining a low attack line.
+ if(!high&&a.ground&&wish.lengthSq()>.5){
+ const back=wish.clone().negate()
+ if(wall(eye,back)<3){
+ back.y=-.36;back.normalize()
+ if(near(eye,back))launch=back
+ }
+ }
+ if(!launch||dodge){
+ landing=null
+ const probe=wish.clone().negate();probe.y=-rand(.35,1.1);probe.normalize()
+ if(near(eye,probe))launch=probe
+ }
+ if(launch){
+ jump=false;log('botBoost',task)
+ nextBoost=t+rand(.71,1.13)+(1-air)**2*(6.1-2*skill)+(1-skill)*.37
+ if(!a.ground){airChain=true;log('chain')}
+ }
+ }
+ }
+ }
+ function aim(a,t,dt,eye){
+ const visible=seen&&last
+ // Compensate for our own strafe around the previous point of focus.
+ // Only the bot's own displacement is available without sensory delay.
+ if(last&&t-last.t<.85){
+ const r=Math.max(2,eye.distanceTo(last.p))
+ view.addScaledVector(a.v,-dt*Math.min(.99,.76+.31*skill,turn*r/Math.max(1,a.v.length()))/r).normalize()
+ }
+ const tracking=last&&t-last.t<.85
+ if(tracking){
+ const lag=t-last.t
+ const lead=Math.min(.56,lag+1.55/spring+.067)*predict
+ pred.copy(last.p).addScaledVector(last.v,lead)
+ if(!last.ground)pred.y-=16*lead*lead
+ const r=eye.distanceTo(last.p)
+ const error=spread*(.42+r*.037+last.v.length()*.031)*(1+Math.abs(mood)*.09)
+ pred.addScaledVector(drift,error)
+ if(ready>t-.16)pred.addScaledVector(temp.set(-view.z,0,view.x),habits.dodge*.82)
+ pred.y+=habits.jump*.16+habits.spawnBoost*.1
+ }else{
+ pred.copy(goal);pred.y+=.95
+ if(noise&&t-noise.t<1.1)pred.copy(noise.p)
+ else if(t-scan>1.1){
+ // Sweep both flanks while searching. Never turn toward an unobserved player.
+ pred.sub(eye).applyAxisAngle(up,Math.sin((t-scan)*2.25)*1.48).add(eye)
+ }
+ if(pred.distanceToSquared(eye)<3)pred.copy(eye).addScaledVector(wish,4)
+ }
+ if(commit)pred.copy(commit.point)
+ const desired=pred.clone().sub(eye).normalize()
+ const error=view.angleTo(desired)
+ // Turn along the tangent to the viewing sphere, with acceleration and inertia.
+ const tangent=temp.copy(desired).addScaledVector(view,-view.dot(desired))
+ if(tangent.lengthSq()<1e-8&&error>1)tangent.set(view.z,0,-view.x)
+ const flick=visible&&t-draw<.24&&error>.065
+ const k=spring*(flick?1.38:1)
+ rate.addScaledVector(tangent.normalize(),Math.min(1,error)*k*k*dt)
+ rate.multiplyScalar(Math.exp(-k*1.54*dt)).clampLength(0,turn*(flick?1.3:1))
+ view.addScaledVector(rate,dt).normalize();rate.addScaledVector(view,-view.dot(rate))
+ a.forward.set(view.x,0,view.z).normalize()
+ if(commit){
+ a.lock=Math.max(.001,commit.at-t)
+ if(t>=commit.at){
+ // The chosen point is fixed. A last-second dodge can beat it.
+ const d=view.clone();commit=null;a.lock=0;until=0;nextPlan=0
+ log('botFire',task,eye.distanceTo(pred));fire(a,eye,d)
+ }
+ return
+ }
+ a.lock=0
+ if(!visible||last.safe||last.p.distanceTo(eye)>23||a.cd>0||launch)return
+ const wait=t-draw
+ const limit=(.23+spread*.6+Math.min(.54,Math.max(0,wait-.2)*.65))*(1.18-patience*.32)/Math.max(3,eye.distanceTo(pred))
+ const snap=flick&&skill>.45&&error<limit*1.85&&style===5
+ if(wait>.055+patience*.065-Math.abs(mood)*.022&&(snap||error<limit&&(!flick||skill>.5))){
+ const duration=.052+patience*.042
+ commit={point:eye.clone().addScaledVector(view,pred.distanceTo(eye)),at:t+duration};a.lock=duration
+ log('aim',task)
+ }
+ }
+ function tick(a,b,t,dt){
+ const eye=a.p.clone();eye.y+=1.255-a.step
+ perceive(a,b,t,eye)
+ if(t>=nextPlan){nextPlan=t+1/14;plan(a,t,eye)}
+ a.target=seen?b:null
+ aim(a,t,dt,eye)
+ motion(a,wish,jump,launch,dt)
+ jump=false;launch=null
+ const pose=a.aiPose
+ pose.pitch=Math.asin(clamp(view.y,-1,1))
+ pose.land=a.landed?1:pose.land*Math.exp(-dt*11)
+ pose.lean+=((a.v.x*view.z-a.v.z*view.x)*.009-pose.lean)*(1-Math.exp(-dt*10))
+ pose.raise+=((seen&&!last.safe&&a.cd<.19?1:0)-pose.raise)*(1-Math.exp(-dt*16))
+ pose.flip=clamp((flourish-t)/.76,0,1)
+ }
+ return {spawn,playerSpawn,hear,result,tick,persona,name,style,
+ info:()=>({name,persona,task,seen,mood,streak,habits:{...habits},ready,range,life,learning:learn})}
+}

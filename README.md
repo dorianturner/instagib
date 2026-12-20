@@ -65,3 +65,21 @@ Settings → Crosshair previews a ring, dot, cross or ring with dot. Change colo
 - Append #inspect to the game URL to read inspectGame.state() in the browser console. The buffer and coast fields are milliseconds, gaps counts receive intervals over 55 ms, and received counts accepted poses since the last reset.
 
 Run npm run build and npm test to exercise the relay, pose history, shield, shot, cadence, backpressure, reversal, wall, stale sample and spawn cases. To compare the previous client, run git show 80600dc:src/network.js > /tmp/before.js and node tests/playback.mjs /tmp/before.js src/network.js. The severe case injects 145 and 110 ms stalls into a constant-speed replay. Buffering trades extra opponent display delay for continuity. A long TCP stall can still freeze movement.
+
+## Practice opponents
+
+Choose **Play bots**, select Apprentice, Duelist, Knight or Revenant, then use the arrows to pick a rival. Start duel saves these preferences on this browser. Rematch keeps the pairing. Return to the main menu to choose again. Find match always starts with Maw on Duelist while the socket queues.
+
+| Opponent | Favoured tactic |
+| --- | --- |
+| Maw | Rush a missed shot |
+| Vesper | Chain aerial boosts |
+| Wraith | Break sight and ambush |
+| Rook | Seek elevated angles |
+| Thorn | Feint and re-peek |
+| Havoc | Rush airborne flicks |
+| The Saint | Hold a measured shot |
+
+The bot samples visibility at 30 Hz and evaluates tactics about 14 times per second. Difficulty changes reaction delay, aim control, prediction, movement decisions and learning. No target hit rate is enforced. A shot follows the bot's weapon direction and the same cooldown, boost, jump and collision rules as the player. Sound events supply rough positions. A respawn gives a coarse sector cue. Route selection uses arena waypoints, local cover checks and ballistic launch estimates. Landing and line of sight can fail.
+
+Learned tendencies, positional preferences and confidence reset on a new round. Apprentice skips habit learning. Use #inspect and inspectGame.state().bot for local diagnostics. Bot selection has no effect on human duels.

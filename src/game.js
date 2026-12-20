@@ -1,3 +1,4 @@
+import {controller,levels,styles} from './bot'
 import {network} from './network'
 import {atmosphere,launch,ignite,update} from './ambience'
 import {indexStone,near,castStone} from './surface'
@@ -9,7 +10,7 @@ import {wave,explode,crossbow,knight,trace,shatter,animate,hand,eye} from './act
 import {start,stop,sound,toggle} from './audio'
 const $=id=>document.getElementById(id),hud=$('hud'),c=hud.getContext('2d'),menu=document.querySelector('main'),play=$('start')
 let restart=0,land=0,rebirth=0,veil=0,victory=0,zoom=0,banner='',bannerUntil=0,remaining=120
-const respawnDelay=.65,reach=23
+const respawnDelay=.65
 let quality=.8,lag=0,width,height,ratio,running=false,done=false,keys={},yaw=0,pitch=0,age=0,kick=0,hit=0,flash=0,wind=0,jump=0,boost=0,fire=0,side=0,walk=0,streak=0,streakTime=0
 court();atmosphere(flames);indexStone();gl.autoClear=false
 gl.info.autoReset=false
@@ -18,6 +19,7 @@ const positions=[[0,0,22],[-2,0,7],[18,5.6,0],[-18,5.6,0],[0,0,-23],[28,8.6,1],[
 const tossDuration=.78
 let flourish=0,airUntil=0,airShot=0,shotSeq=0,predicted=0
 let online=false,duel=false,spawnPending=false,notice='',noticeUntil=0
+let brain,level=1,style=0,setupPending=true
 const net=network(networkEvent)
 let marks=[],head=false
 // Cache the leaderboard until a statistic, rival or resolution changes.
@@ -69,9 +71,17 @@ function spawn(a,first=false){
  if(a===me){
  yaw=first?0:Math.atan2(a.p.x,a.p.z);pitch=first?.054:0;kick=fire=jump=boost=wind=walk=0;streak=0
  }
+ if(a===me){brain.playerSpawn(age);if(!first)brain.hear('spawn',a.p,bots[0],age)}
+ else brain.spawn(a,age)
  log('spawn',a.i)
 }
 function reset(){
+ brain=controller(online?1:level,online?0:style,{wall,cast:castStone,near,motion,fire:shoot,log})
+ names[1]=brain.persona
+ const {trim,horns}=bots[0].model
+ trim.color.setHex(styles[brain.style][7])
+ // Rake the horns without changing their scale or the collision algorithm.
+ horns.rotation.x=[0,-.43,-.75,.23,-.25,.48,-.58][brain.style]
  flourish=airUntil=airShot=0;closeChat();feed.replaceChildren()
  spawnPending=false
  restart=land=rebirth=veil=0;fadeLights(10);ignite(-5);launch(V(),-5);victory=0;remaining=120;zoom=0;banner='';bannerUntil=0;clean();marks=[];age=kick=hit=flash=wind=streakTime=0;events=[];frames=[];done=false;keys={};animate(10)
@@ -168,7 +178,8 @@ function shoot(a,p,d){
  let from=own?cam.localToWorld(V(.066,-.221,-1.36)):p.clone().addScaledVector(d,.54)
  trace(from,point,own);flareAt(from,own?4:9,true);flareAt(point,victim?49:6);wave(point,victim?3.3:.86,victim?0xff6231:0xffbd57)
  if(own){flourish=0;a.cd=.54;kick=1;fire=0;sound('shot')}
- else{a.cd=.64+Math.random()*.62;incoming(p,d,point,victim)}
+ else{a.cd=.54;incoming(p,d,point,victim)}
+ if(own&&!duel)brain.hear('shot',p,bots[0],age)
  a.shots++
  if(duel){
  const seq=++shotSeq
@@ -184,6 +195,7 @@ function shoot(a,p,d){
 }
 function kill(a,victim,d,point,played=false,air=false){
  const own=a===me
+ if(!duel)brain.result(!own,bots[0],age)
  if(own&&!played)sound(victim.headHit?'head':'hit')
  splatter(at(victim),d);victim.dead=respawnDelay;victim.deaths++;a.kills++
  if(own){
@@ -204,73 +216,12 @@ function kill(a,victim,d,point,played=false,air=false){
 
 }
 function bot(a,dt){
- let pos=at(a,1.2)
- let visible=[],preferred=null,best=1e4
- for(let b of actors)if(a!==b&&!b.dead){
- let d=at(b).sub(pos),len=d.length()
- if(len<=reach&&age>=b.safe&&wall(pos,d.normalize())>=len-.22){
- visible.push(b)
- let rank=len*(b===a.target?.67:1)*(b===me?.86:1)
- if(rank<best){best=rank;preferred=b}
+ brain.tick(a,me,age,dt)
+ if(a.launched){
+ launch(a.p,age);wave(a.p,3,0xff8746,true);flareAt(a.p,12)
+ sound('boost',clamp(cam.worldToLocal(a.p.clone()).x/14,-1,1),.44)
  }
- }
- if(a.lock>0&&(!a.target||!visible.includes(a.target)))a.lock=0
- if(!a.lock)a.target=preferred
- a.change-=dt
- if(a.change<0||a.blocked){
- a.change=.82+Math.random()*1.72;a.side=Math.random()<.5?1:-1
- a.goal=V(...positions[Math.floor(Math.random()*positions.length)])
- a.leap=Math.random()<.68
- }
- if(a.target){a.blind=0;a.detour=0}
- else{
- a.blind=(a.blind||0)+dt;a.detour=(a.detour||0)-dt
- if(me.safe<=age&&a.blind>.67&&a.detour<=0){
- let best=-1e4
- for(let j=0;j<20;j++){
- let dir=V(sin(j*TAU/20),0,cos(j*TAU/20)),reach=Math.min(13,wall(pos,dir)-.6)
- if(reach<2)continue
- let q=pos.clone().addScaledVector(dir,reach),eye=q.clone().add(V(0,3.8,0)),d=at(me).sub(eye),len=d.length()
- let score=(wall(eye,d.normalize())>len-.2?18:0)-len+Math.random()*7+reach*.5
- if(score>best){best=score;a.route=q}
- }
- a.detour=1.28
- }
- }
- let dest=a.target?.p||(me.dead?a.goal:a.route&&a.detour>.52?a.route:me.p),d=dest.clone().sub(a.p),rise=d.y;d.y=0;let r=d.length();d.normalize()
- let wish=d.clone()
- if(!a.target&&!me.dead&&me.safe>age&&r<24){
- wish.multiplyScalar(clamp((r-14)*.22,-.6,.7)).addScaledVector(V(d.z,0,-d.x),a.side)
- }
- if(a.target){
- wish.multiplyScalar(clamp((r-12)/6,-.83,1)).addScaledVector(V(d.z,0,-d.x),a.side*.84)
- if(a.cd<=0&&!a.lock){
- a.lock=.25+Math.random()*.24;log('aim',pos.distanceTo(at(me)))
- }
- if(a.lock){
- a.lock-=dt
- if(a.lock<=0){
- let speed=clamp(a.target.v.length()/13,0,1.3)
- // Bias the next aim decision, never override the actual intersection.
- let bias=clamp((.27*a.shots-a.kills)*.46,-.3,.63)
- let chance=clamp(.22-.135*speed+bias,.025,.88)
- let aim=at(a.target,.94).addScaledVector(a.target.v,-Math.random()*.012)
- if(Math.random()>chance){
- let lateral=V().subVectors(aim,pos).cross(V(0,1,0)).normalize()
- if(lateral.lengthSq()<.1)lateral.set(1,0,0)
- aim.addScaledVector(lateral,(Math.random()<.5?-1:1)*(.54+Math.random()*(.48+.06*r+speed*.75)))
- aim.y+=Math.random()*.65-.325
- }else aim.addScaledVector(V().randomDirection(),.09+Math.random()*.14)
- log('botFire',pos.distanceTo(at(me)),speed,chance)
- shoot(a,pos,aim.sub(pos).normalize());a.lock=0
- }
- }
- }
- for(let b of actors)if(b!==a&&!b.dead&&a.p.distanceTo(b.p)<3.5)wish.addScaledVector(a.p.clone().sub(b.p),.68)
- wish.y=0;wish.normalize();a.forward.copy(d)
- let leap=me.safe<=age&&a.ground&&((!a.target&&a.blind>.3)||a.blocked||a.leap||rise>2&&r<12)
- motion(a,wish,leap,(a.p.y-floor(a.p)<2.2||a.blocked)&&((!a.target&&me.safe<=age&&a.blind>.48&&a.p.y<12&&a.boost<=0)||leap&&(a.blocked||rise>2.6||Math.random()<.38)),dt)
- a.leap=false
+ a.landed=a.jumped=a.launched=false
 }
 function tick(dt){
  if(restart>0){restart-=dt;veil=1-restart/.15;if(restart<=0){reset();veil=1}return}
@@ -310,8 +261,8 @@ function tick(dt){
  motion(a,wish,jump>0||keys.Space,bounce,dt)
  walk+=a.ground?Math.hypot(a.v.x,a.v.z)*dt:0
  if(a.jumped){sound('jump');a.jumped=false;jump=0;log('jump')}
- if(a.launched){launch(a.p,age);wave(a.p,3,0xffaa46,true);flareAt(a.p,12);sound('boost');a.launched=false;wind=1;boost=0;log('boost')}
- if(a.landed){land=.22;wave(a.p,1.9,0xd08f56,true);sound('land');a.landed=false}
+ if(a.launched){if(!duel)brain.hear('boost',a.p,bots[0],age);launch(a.p,age);wave(a.p,3,0xffaa46,true);flareAt(a.p,12);sound('boost');a.launched=false;wind=1;boost=0;log('boost')}
+ if(a.landed){if(!duel)brain.hear('land',a.p,bots[0],age);land=.22;wave(a.p,1.9,0xd08f56,true);sound('land');a.landed=false}
  camera()
  if(fire>0&&a.cd<=0){shoot(me,cam.position.clone(),cam.getWorldDirection(V()));if(done)return}
  }
@@ -325,9 +276,24 @@ function render(){
  g.visible=shade.visible=!a.dead
  if(a.dead)continue
  g.position.copy(a.p);g.rotation.y=Math.atan2(a.forward.x,a.forward.z)
- let stride=a.ground?sin(age*14+a.i)*.7:.55
+ let stride=a.ground?sin(age*14+a.i)*.7*clamp(a.v.length()/9,0,1):.55
  legs[0].rotation.x=stride;legs[1].rotation.x=-stride
- body.position.y=Math.abs(stride)*.081
+ const pose=duel?null:a.aiPose
+ const {weapon,helmet,bolt}=a.model
+ const recoil=pose?clamp(a.cd/.54,0,1):0
+ const flip=pose?.flip||0
+ body.position.y=Math.abs(stride)*.081-(pose?.land||0)*.13
+ body.rotation.z=pose?.lean||0
+ body.rotation.y=-(pose?.lean||0)*.62
+ helmet.rotation.y=-body.rotation.y
+ helmet.rotation.x=-(pose?.pitch||0)*.68
+ weapon.rotation.y=-body.rotation.y
+ weapon.position.y=1.18+(pose?.raise||0)*.17+.56*sin(flip*pi)
+ weapon.rotation.x=-(pose?.pitch||0)+.23*(1-(pose?.raise??1))+.61*sin(recoil*pi)-flip*TAU
+ weapon.rotation.z=-body.rotation.z
+ bolt.visible=recoil<.44
+ bolt.position.z=.07-.5*recoil
+ if(pose&&!a.ground){legs[0].rotation.x=-.72;legs[1].rotation.x=-.35}
  mark.visible=age<a.safe||a.lock>0&&a.target===me;mark.material.color.set(age<a.safe?0x75ffff:0xffec9a)
  mark.quaternion.copy(g.quaternion).invert().multiply(cam.quaternion)
  mark.scale.setScalar(.62+Math.max(0,a.lock)*2)
@@ -550,12 +516,34 @@ $('controls').onclick=()=>panel(true)
 $('settings').onclick=()=>panel(false)
 $('back').onclick=()=>{if(!$('sight').hidden)panel(false);else $('options').hidden=true}
 $('res').onchange=()=>{quality=+$('res').value/100;resize()}
-$('home').onclick=()=>{net.close();online=duel=false;names[1]='Maw';notice='';reset();$('home').hidden=true;$('find').hidden=false;play.textContent='Play bots';$('options').hidden=true;render()}
+$('home').onclick=()=>{setupPending=true;net.close();online=duel=false;names[1]='Maw';notice='';reset();$('home').hidden=true;$('find').hidden=false;play.textContent='Play bots';$('options').hidden=true;render()}
 function showResults(on){
  $('results').classList.toggle('show',on)
  menu.classList.toggle('away',on)
 }
-$('find').onclick=()=>{online=true;play.click()}
+const ranks=$('ranks')
+try{
+ const prefs=JSON.parse(localStorage.getItem('vesper.bot'))
+ if(prefs&&levels[prefs.level]&&styles[prefs.style]&&Number.isInteger(prefs.level)&&Number.isInteger(prefs.style))({level,style}=prefs)
+}catch{}
+function paintSetup(){
+ Array.from(ranks.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===level))
+ $('botName').textContent=styles[style][0]
+ $('botName').style.color='#'+styles[style][7].toString(16)
+ $('style').textContent=['Relentless pursuit','Aerial duels','Cover and ambush','High ground','Feints and traps','Reckless flicks','Patient precision'][style]
+}
+levels.forEach(([label],i)=>{
+ const b=document.createElement('button');b.textContent=label
+ b.onclick=()=>{level=i;paintSetup()};ranks.append(b)
+})
+$('prevBot').onclick=()=>{style=(style+styles.length-1)%styles.length;paintSetup()}
+$('nextBot').onclick=()=>{style=(style+1)%styles.length;paintSetup()}
+$('cancelBot').onclick=()=>$('setup').hidden=true
+$('fight').onclick=()=>{
+ try{localStorage.setItem('vesper.bot',JSON.stringify({level,style}))}catch{}
+ $('setup').hidden=true;setupPending=false;online=false;reset();play.click()
+}
+$('find').onclick=()=>{setupPending=false;online=true;reset();play.click()}
 $('rematch').onclick=()=>play.click()
 $('return').onclick=()=>{showResults(false);$('home').click()}
 function pause(){
@@ -563,7 +551,9 @@ function pause(){
  if(done){$('rematch').textContent=online?'Find match':'Rematch';running=false;keys={};stop(true);showResults(true);return}
  if(!duel)net.close()
  $('find').hidden=true;$('home').hidden=false;running=false;keys={};stop(done);menu.classList.remove('away');play.textContent=done?'Rematch':'Resume';draw()}
-play.onclick=async()=>{try{$('note').textContent='';start();await hud.requestPointerLock()}catch(e){stop();$('note').textContent='Wait a moment, then click again.'}}
+play.onclick=async()=>{
+ if(setupPending){paintSetup();$('setup').hidden=false;return}
+ try{$('note').textContent='';start();await hud.requestPointerLock()}catch(e){stop();$('note').textContent='Wait a moment, then click again.'}}
 document.addEventListener('pointerlockchange',()=>{
  if(document.pointerLockElement===hud){
  if(done){duel=false;names[1]='Maw';reset()}
@@ -641,6 +631,6 @@ reset();resize()
  lodge(V(0,2,16),V(0,-1,0));render();animate(10);clean();render()
  addEventListener('resize',resize);requestAnimationFrame(loop)
 if(location.hash==='#inspect')window.inspectGame={
- state:()=>({bowPose:[...bow.g.position.toArray(),...bow.g.quaternion.toArray()],flourish,airUntil,online,duel,status:net.status,rtt:net.rtt,buffer:net.jitter,coast:net.coast,gaps:net.gaps,received:net.received,id:net.id,age,done,streak,remaining,banner,zoom,blood:bloodVertices(),bolts:count(),marks,frames,events,running,yaw,pitch,actors:actors.map(a=>({p:a.p.toArray(),v:a.v.toArray(),ground:a.ground,dead:a.dead,safe:a.safe,shots:a.shots,kills:a.kills,deaths:a.deaths})),calls:gl.info.render.calls}),
+ state:()=>({bot:duel?null:brain.info(),bowPose:[...bow.g.position.toArray(),...bow.g.quaternion.toArray()],flourish,airUntil,online,duel,status:net.status,rtt:net.rtt,buffer:net.jitter,coast:net.coast,gaps:net.gaps,received:net.received,id:net.id,age,done,streak,remaining,banner,zoom,blood:bloodVertices(),bolts:count(),marks,frames,events,running,yaw,pitch,actors:actors.map(a=>({p:a.p.toArray(),v:a.v.toArray(),ground:a.ground,dead:a.dead,safe:a.safe,shots:a.shots,kills:a.kills,deaths:a.deaths})),calls:gl.info.render.calls}),
  advance:s=>{for(let i=0;i<s*120&&running;i++)tick(1/120);render()}
 }

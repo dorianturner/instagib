@@ -42,6 +42,7 @@ function meshContact(p,d,a,limit,radius){
  if(rc.ray.distanceSqToPoint(q.set(a.p.x,a.p.y+1.01,a.p.z))>1.55)return null
  g.updateMatrixWorld(true)
  hits.length=0;rc.intersectObjects(targets,false,hits)
+ while(hits.length&&!hits[0].object.visible)hits.shift()
  if(hits.length&&hits[0].distance<limit)return hits[0].point
  if(!radius)return null
  let best=radius*radius,contact=null
@@ -56,6 +57,7 @@ function meshContact(p,d,a,limit,radius){
  best=along;contact=q.clone()
  }
  for(let m of targets){
+ if(!m.visible)continue
  let geo=m.geometry
  if(!geo.boundingSphere)geo.computeBoundingSphere()
  inv.copy(m.matrixWorld).invert();ray.copy(rc.ray).applyMatrix4(inv)
@@ -90,18 +92,12 @@ export function intersect(p,d,a,limit=Infinity,radius=boltRadius){
 const r=.25,head=1.51
 export function motion(a,wish,jump,boost,dt){
  let {p,v}=a,old=p.y,ground=a.ground,speed=Math.hypot(v.x,v.z),moving=wish.lengthSq()>.01
- let max=a.i<0?15.5:10.7+a.i*.72
+ let max=15.5
  if(ground)a.grace=.088;else a.grace-=dt
  if(jump&&a.grace>0){v.y=12.9;a.grace=-1;a.ground=false;a.jumped=true}
  if(boost&&a.boost<=0){
- if(a.i===-1){
  v.copy(boost).multiplyScalar(-30)
  a.impulse=.074
- }else{
- let d=moving?wish:a.forward
- v.x=v.x*.24+d.x*20.6;v.z=v.z*.24+d.z*20.6
- v.y=23.6+Math.max(0,v.y)*.22
- }
  a.boost=.66;a.grace=-1;a.ground=false;a.launched=true
  }
  a.boost-=dt

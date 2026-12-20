@@ -129,6 +129,7 @@ export function knight(i){
  sculpt(body,j?iron:ruby,[V(.38*k,y,.08),V(.24*k,y-.02,.247),V(.045*k,y-.14,.265)],[.01,.106,.083,0],.7)
  }
  }
+ const faceStart=body.children.length
  ball(body,0x98152c,0,1.82,0,.352).scale.y=.39
  for(let k of [-1,1]){
  rod(body,gold,V(0,1.96,.29),V(k*.25,1.96,.18),.023)
@@ -137,8 +138,10 @@ export function knight(i){
  rod(body,gold,V(.42*k,1.57,.18),V(.07*k,1.13,.3),.023)
  for(let j=0;j<3;j++)rod(body,0xff4733,V(.17*k,1.77-.037*j,.28),V(.12*k,1.77-.037*j,.307),.008,false)
  }
+ const faceEnd=body.children.length
  tube(body,ebony,0,.96,0,.37,.12)
  ball(body,gold,0,.97,.353,.088)
+ const visorStart=body.children.length
  ball(body,0x331622,0,1.868,0,.315).scale.set(.305,.345,.32)
  ball(body,0xff2041,0,1.88,.232,.21,false).scale.set(.248,.077,.135)
  for(let k of [-1,1]){
@@ -147,6 +150,7 @@ export function knight(i){
  ball(body,iron,k*.3,1.16,.46,.14)
  band(body,gold,[V(.12*k,1.65,.18),V(.38*k,1.76,.09),V(.62*k,1.54,.03)],.028)
  }
+ const visorEnd=body.children.length
  ball(body,0xff3031,0,1.38,.317,.12,false).scale.set(.112,.206,.06)
  ball(body,0xffec9a,0,1.39,.37,.074,false)
  for(let k of [-1,1]){
@@ -155,10 +159,11 @@ export function knight(i){
  ball(body,0xcf122a,.4*k,1.51,0,.24).scale.set(.24,.211,.29)
  sculpt(body,iron,[V(.42*k,1.49,0),V(k*.5,1.16,.15),V(k*.3,1.16,.46)],[.115,.145,.091,.141,.076])
  rod(body,gold,V(.172*k,2.04,0),V(.35*k,2.32,-.06),.052)
- rod(body,ebony,V(0,1.24,.65),V(k*.47,1.26,.48),.054)
+ rod(body,ebony,V(0,1.24,.65),V(k*.47,1.26,.48),.054).userData.weapon=true
  band(body,ruby,[V(k*.19,1.5,-.33),V(k*.26,1,-.41),V(k*.39,.4,-.49)],.036)
  }
- rod(body,wood,V(0,1.2,.27),V(0,1.22,.93),.069)
+ rod(body,wood,V(0,1.2,.27),V(0,1.22,.93),.069).userData.weapon=true
+ const crown=body.children.length
  // Crown horns, fangs and folded wings.
  for(let k of [-1,1]){
  sculpt(body,bone,[V(k*.189,2.01,0),V(k*.432,2.16,-.052),V(k*.507,2.42,-.144),V(k*.404,2.69,-.134)],[.138,.129,.084,.045,0])
@@ -166,9 +171,24 @@ export function knight(i){
  sculpt(body,ruby,[V(.36*k,1.46,-.18),V(.61*k,1.85,-.27),V(.86*k,2.16,-.3)],[.116,.086,0])
  let fang=mesh(body,new T.ConeGeometry(.041,.18,12),bone,k*.107,1.69,.33);fang.rotation.z=pi
  }
- prepare(body,legs);batch(body);for(let leg of legs)batch(leg)
+ prepare(body,legs)
+ const helmet=group(),weapon=group(),horns=group()
+ horns.position.y=2.01;helmet.position.y=1.69;weapon.position.set(0,1.18,.39)
+ const trim=mat(0xcf122a).clone()
+ body.children.slice().forEach((m,j)=>{
+ if(m.material===mat(0xcf122a))m.material=trim
+ const face=j>=faceStart&&j<faceEnd||j>=visorStart&&j<visorEnd&&m.position.y>1.77||j>=crown&&((j-crown)%4===0||(j-crown)%4===3)
+ const part=j>=crown&&(j-crown)%4===0?horns:m.userData.weapon?weapon:face?helmet:null
+ if(part){m.position.sub(part.position);part.add(m)}
+ })
+ const parts=[body,...legs,weapon,helmet,horns]
+ for(const part of parts)batch(part)
+ body.add(weapon,helmet);horns.position.y-=helmet.position.y;helmet.add(horns)
+ const bolt=rod(weapon,0xffdfa0,V(0,.115,.07),V(0,.115,.79),.022,false)
+ bolt.geometry=bolt.geometry.clone().applyMatrix4(new T.Matrix4().makeRotationX(pi/2)).scale(.022,.022,.72).translate(0,.115,.32).toNonIndexed()
+ bolt.scale.setScalar(1);bolt.rotation.set(0,0,0);bolt.position.set(0,0,.07)
  g.scale.setScalar(.73)
- for(let part of [body,...legs]){
+ for(let part of parts){
  let shell=group(part)
  // All parts were baked into parent coordinates, so share one outline draw per joint.
  let edges=mergeGeometries(part.children.filter(m=>m.isMesh).map(m=>m.geometry))
@@ -179,7 +199,7 @@ export function knight(i){
  shell.add(edge)
  }
  let light=glow(g,0xff1532,0,1.55,.05,2.3)
- return {g,legs,body,targets:[body,...legs].flatMap(part=>part.children.filter(m=>m.isMesh)),mark,light,shade:shadow(scene,0,0,2.9),i}
+ return {g,legs,body,helmet,horns,weapon,bolt,trim,targets:parts.flatMap(part=>part.children.filter(m=>m.isMesh)),mark,light,shade:shadow(scene,0,0,2.9),i}
 }
 const beams=[],bits=[]
 export function trace(a,b,own){

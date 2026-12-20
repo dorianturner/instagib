@@ -61,11 +61,27 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:12px;t
 #tint{height:32px;width:60px;background:#160e0a;border:1px solid #af7940;cursor:pointer}
 #outline{width:24px;height:22px}
 #customize{border-block:1px solid #8d583d;padding:.36em 0}
+article:has(#setup:not([hidden])) nav{display:none}
+#setup{background:#0d080ab8;padding:1vw;border-block:1px solid #ae7842;animation:rise .23s ease}
+#ranks{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#ranks button{font-size:clamp(17px,1.55vw,29px);width:100%;padding:.32em 0;margin:0;color:#bcaa93}
+#ranks [aria-pressed=true]{background:linear-gradient(90deg,transparent,#902219bf,transparent);color:#fff2bb;border-block:1px solid #c48249}
+#opponent{display:grid;grid-template-columns:15% 1fr 15%;align-items:center;margin:2vh 0}
+#opponent button{font:34px Georgia;width:100%;padding:0}
+#botName{font-weight:400;font-size:clamp(25px,2.55vw,46px);line-height:1.15}
+#style{display:block;color:#ded0bc;font-size:clamp(15px,1.3vw,23px)}
+#fight{border-block:1px solid #be864e;background:linear-gradient(90deg,transparent,#86201d,transparent)}
+#fight,#cancelBot{margin:3px auto;padding:.3em}
+@media(max-height:620px){article:has(#setup:not([hidden])) h1,article:has(#setup:not([hidden])) svg{display:none}}
 </style><body><canvas id=screen></canvas><div id=edges></div><canvas id=hud></canvas>
 <div id=messages><div id=feed aria-live=polite></div><input hidden id=chat placeholder="Duel chat" maxlength=140 autocomplete=off aria-label="Duel chat"></div>
 <main><article><h1>Vesper</h1>
 <svg viewBox="0 0 400 50" fill="none" stroke="#f2b971"><path d="M0 24H152L188 16L200 4L212 16L248 24H400M104 29H161L192 25L200 48L208 25L239 29H296M170 13L200 24L230 13M200 4V48"/><path d="M200 13L206 23L200 36L194 23Z" fill="#f05320"/></svg>
 <nav><b id=tag></b><button id=find>Find match</button><button id=start>Play bots</button><button id=settings>Settings</button><button id=controls>Controls</button><button id=home hidden>Main menu</button><small id=note></small></nav>
+<div id=setup hidden>
+<div id=ranks aria-label="Difficulty"></div>
+<div id=opponent><button id=prevBot aria-label="Previous opponent">‹</button><div><strong id=botName></strong><small id=style></small></div><button id=nextBot aria-label="Next opponent">›</button></div>
+<button id=fight>Start duel</button><button id=cancelBot>Back</button></div>
 <div id=options hidden><section id=guide><kbd>W A S D</kbd>Move<kbd>Space</kbd>Jump / Respawn<kbd>Right click</kbd>Rocket jump<kbd>Left Shift</kbd>Zoom<kbd>Left click</kbd>Fire / Respawn<kbd>R / Esc</kbd>Bot restart / Menu<kbd>M / N</kbd>Mute / Next track<kbd>F</kbd>Flourish<kbd>Enter</kbd>Duel chat</section>
 <div id=sliders><div id=steps><button value=1 aria-pressed=true>1%</button><button value=5>5%</button><button value=10>10%</button></div><div class=setting>Sensitivity<input id=sense type=range min=2 max=30 value=16></div><div class=setting>Effects<input id=fx type=range min=0 max=100 value=70></div><div class=setting>Music<input id=music type=range min=0 max=100 value=36></div><div class=setting>Resolution<input id=res type=range min=50 max=100 value=80 step=5></div><button id=song></button><button id=customize>Crosshair</button></div>
 <section id=sight hidden>
