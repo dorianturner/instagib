@@ -27,7 +27,7 @@ for(const k of [-1,1]){
  for(const j of [-1,1])routes.push(V(k*10,12.15,j*4),V(k*19,6.5,j*26),V(k*28,3.4,j*15),V(k*13,0,j*12),V(k*4.7,1.65,j*17))
 }
 const nave=routes
-export function controller(level,style,{wall,cast,near,motion,fire,log,arena}){
+export function controller(level,style,{wall,cast,near,motion,fire,log,arena,warmup=false}){
  const routes=arena?.routes?.map(p=>V(...p))||nave
  const nearest=q=>routes.reduce((a,b)=>q.distanceToSquared(a)<q.distanceToSquared(b)?a:b)
  const [name,delay,spring,turn,spread,predict,skill,learn]=levels[level]
@@ -356,18 +356,23 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena}){
  const r=Math.max(2,eye.distanceTo(last.p))
  view.addScaledVector(a.v,-dt*Math.min(.99,.76+.31*skill,turn*r/Math.max(1,a.v.length()))/r).normalize()
  }
+ const arc=warmup&&seen&&last&&!last.ground
  const tracking=last&&t-last.t<.85
  if(tracking){
  // Use only perceived target motion. Keep ground duels and other profiles unchanged.
  const aerial=level===1&&style===0&&(
    (!a.ground&&a.v.lengthSq()>9)||(!last.ground&&last.v.lengthSq()>9))
  const lag=t-last.t
- const lead=Math.min(.56,lag+1.55/spring+.067)*(predict+(aerial&&last.ground ? .07 : 0))
+ const lead=arc ? lag+.113 : Math.min(.56,lag+1.55/spring+.067)*(predict+(aerial&&last.ground ? .07 : 0))
  pred.copy(last.p).addScaledVector(last.v,lead)
  if(!last.ground)pred.y-=16*lead*lead
+ // A finite difference measures velocity slightly before the sample.
+ // Forecast gravity from there, allowing for the turn and trigger delay.
+ if(arc)pred.y=Math.max(.96,pred.y-.74*lead)
  const r=eye.distanceTo(last.p)
  if(aerial&&!a.ground&&!last.ground)pred.y+=.4*Math.max(0,.9-pred.y)
- const noiseScale=aerial ? (a.ground ? .88 : .94) : 1
+ const lateral=last.v.x**2+last.v.z**2
+ const noiseScale=arc ? .54+.42*clamp(1-lateral/9,0,1) : aerial ? (a.ground ? .88 : .94) : 1
  const error=spread*noiseScale*(.42+r*.037+last.v.length()*.031)*(1+Math.abs(mood)*.09)
  pred.addScaledVector(drift,error)
  if(ready>t-.16)pred.addScaledVector(temp.set(-view.z,0,view.x),habits.dodge*.82)
@@ -388,7 +393,7 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena}){
  const tangent=temp.copy(desired).addScaledVector(view,-view.dot(desired))
  if(tangent.lengthSq()<1e-8&&error>1)tangent.set(view.z,0,-view.x)
  const flick=visible&&t-draw<.24&&error>.065
- const k=spring*(flick?1.38:1)
+ const k=(arc ? 20 : spring)*(flick?1.38:1)
  rate.addScaledVector(tangent.normalize(),Math.min(1,error)*k*k*dt)
  rate.multiplyScalar(Math.exp(-k*1.54*dt)).clampLength(0,turn*(flick?1.3:1))
  view.addScaledVector(rate,dt).normalize();rate.addScaledVector(view,-view.dot(rate))
@@ -405,7 +410,7 @@ export function controller(level,style,{wall,cast,near,motion,fire,log,arena}){
  a.lock=0
  if(!visible||last.safe||last.p.distanceTo(eye)>23||a.cd>0||launch)return
  const wait=t-draw
- const limit=(.23+spread*.6+Math.min(.54,Math.max(0,wait-.2)*.65))*(1.18-patience*.32)/Math.max(3,eye.distanceTo(pred))
+ const limit=(arc ? 1.5 : 1)*(.23+spread*.6+Math.min(.54,Math.max(0,wait-.2)*.65))*(1.18-patience*.32)/Math.max(3,eye.distanceTo(pred))
  const snap=flick&&skill>.45&&error<limit*1.85&&style===5
  if(wait>.055+patience*.065-Math.abs(mood)*.022&&(snap||error<limit&&(!flick||skill>.5))){
  const duration=.052+patience*.042

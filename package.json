@@ -8,7 +8,7 @@
   "dev":"npm run build && node local.mjs",
   "start":"node local.mjs",
   "standalone":"node build.mjs --standalone",
-  "test":"node tests/feel.mjs && node tests/bot.mjs && node tests/music.mjs && node tests/smoke.mjs && node tests/voting.mjs && node tests/playback.mjs tests/old12.mjs src/network.js"
+  "test":"node tests/feel.mjs && node tests/bot.mjs && node tests/air.mjs && node tests/music.mjs && node tests/smoke.mjs && node tests/voting.mjs && node tests/playback.mjs tests/old12.mjs src/network.js"
  },
  "dependencies":{"ws":"8.23.4","three":"0.170.0"},
  "devDependencies":{"esbuild":"0.25.12"}

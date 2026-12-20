@@ -119,7 +119,7 @@ function spawn(a,first=false){
  log('spawn',a.i)
 }
 function reset(){
- brain=controller(online?1:level,online?0:style,{arena:arenas[active],wall,cast:castStone,near,motion,fire:shoot,log})
+ brain=controller(online?1:level,online?0:style,{warmup:online,arena:arenas[active],wall,cast:castStone,near,motion,fire:shoot,log})
  names[1]=brain.persona
  const {trim,horns}=bots[0].model
  trim.color.setHex(styles[brain.style][7])
