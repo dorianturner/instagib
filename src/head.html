@@ -121,7 +121,6 @@ article:has(#setup:not([hidden])) h1{font-size:10vh;margin-bottom:2vh}
 #ballot button:hover,#ballot [aria-pressed=true]{border-color:#ffce86;box-shadow:inset 0 0 12px #eba74288}
 #ballot button.winner{outline:2px solid #ffc678;outline-offset:2px}
 #ballot small{position:absolute;right:7px;top:5px;color:#ffdf85}
-#rematch:disabled{opacity:.36;cursor:default}
 #rematch,#return{padding:.36em 0;margin:.3em auto}
 #search,#setup{max-height:78vh;overflow:auto}
 #player{position:absolute;bottom:3.5vh;right:2.5vw;width:clamp(296px,25vw,408px);padding:14px 20px 12px;background:linear-gradient(115deg,#211316f5,#0b080ef2);border:1px solid #986639;box-shadow:inset 0 0 0 3px #130c0c,inset 0 0 0 4px #97643c44,0 8px 24px #08030888}
@@ -151,11 +150,21 @@ nav:has(#find[hidden]) #privateActions,article:has(#privatePanel:not([hidden])) 
 #roomStatus{display:block;color:#ecc88e;margin:8px auto}
 @media(max-width:920px){#player{padding:10px 14px;width:280px}main:has(article>div:not([hidden])) #player{display:none}}
 @media(max-width:560px){#player{bottom:10px;right:10px;width:min(94vw,280px)}main{align-items:flex-start}}
+#armoury{display:block;text-align:left;border:0}
+#armoury h2{font:400 1.05em BoltDigits,Georgia;color:#ffcf90;margin:.5em 0 .2em}
+#showcase{position:sticky;top:-1px;z-index:1;margin:0 auto .3em;width:min(100%,50vh);border:1px solid #8d583d;background:#140d14;overflow:hidden}
+#showcase canvas{position:static;display:block;width:100%;height:auto}
+#showcase figcaption{padding:.1em .6em .2em;font-size:.8em;text-align:center;color:#fff0c9}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.2em,1fr));gap:6px;font-size:.8em}
+.shelf button{display:grid;grid-template-columns:auto 1fr;column-gap:.5em;align-items:center;text-align:left;width:100%;margin:0;padding:.35em .5em;font-size:1em;letter-spacing:.01em;border:1px solid #775339;background:#1a1011}
+.shelf button:is(:hover,:focus-visible){letter-spacing:.01em}
+.shelf button:before{content:'';width:.85em;height:.85em;transform:rotate(45deg);background:var(--swatch);border:1px solid #fff5}
+.shelf [aria-pressed=true]{border-color:#ffd58c;background:#5a1b14;color:#fff3cd}
 </style><body><canvas id=screen></canvas><div id=edges></div><canvas id=hud></canvas>
 <div id=messages><div id=feed aria-live=polite></div><input hidden id=chat placeholder="Duel chat" maxlength=140 autocomplete=off aria-label="Duel chat"></div>
 <main><article><h1>BOLT</h1>
 <svg viewBox="0 0 400 50" fill="none" stroke="#f2b971"><path d="M0 24H152L188 16L200 4L212 16L248 24H400M104 29H161L192 25L200 48L208 25L239 29H296M170 13L200 24L230 13M200 4V48"/><path d="M200 13L206 23L200 36L194 23Z" fill="#f05320"/></svg>
-<nav><b id=tag></b><button id=find>Find match</button><div id=privateActions><button id=host>Host</button><button id=join>Join</button></div><button id=start>Play with bots</button><button id=settings>Settings</button><button id=controls>Controls</button><button id=home hidden>Main menu</button><small id=note></small></nav>
+<nav><b id=tag></b><button id=find>Find match</button><div id=privateActions><button id=host>Host</button><button id=join>Join</button></div><button id=start>Play with bots</button><button id=openArmoury>Armoury</button><button id=settings>Settings</button><button id=controls>Controls</button><button id=home hidden>Main menu</button><small id=note></small></nav>
 <div id=privatePanel hidden>
 <div id=hostModes></div>
 <form id=joinForm hidden><input id=roomKey aria-label="Room code" placeholder="Room code" autocomplete=off maxlength=6 required><button>Join</button></form>
@@ -171,8 +180,8 @@ nav:has(#find[hidden]) #privateActions,article:has(#privatePanel:not([hidden])) 
 <div id=setup hidden>
 <div id=modePicker role=group aria-label="Mode"></div>
 <div id=mapPicker role=group aria-label="Arena"></div><button id=fight>Start match</button><button id=cancelBot>Back</button></div>
-<div id=options hidden><section id=guide><kbd>W A S D</kbd>Move<kbd>Space</kbd>Jump / Respawn<kbd>Right click</kbd>Rocket jump<kbd>Left Shift</kbd>Zoom<kbd>Left click</kbd>Fire / Respawn<kbd>R / Esc</kbd>Bot restart / Menu<kbd>M / N</kbd>Mute / Next track<kbd>F</kbd>Flourish<kbd>Enter</kbd>Duel chat</section>
-<div id=sliders><div id=steps><button value=1 aria-pressed=true>1%</button><button value=5>5%</button><button value=10>10%</button></div><div class=setting>Sensitivity<input id=sense type=range min=2 max=30 value=16></div><div class=setting>Effects<input id=fx type=range min=0 max=100 value=70></div><div class=setting>Music<input id=music type=range min=0 max=100 value=36></div><div class=setting>Resolution<input id=res type=range min=50 max=100 value=80 step=5></div><button id=customize>Crosshair</button></div>
+<div id=options hidden><section id=guide><kbd>W A S D</kbd>Move<kbd>Space</kbd>Jump / Respawn<kbd>Tap Space on landing</kbd>Momentum hop<kbd>Right click</kbd>Rocket jump<kbd>Left Shift</kbd>Zoom<kbd>Left click</kbd>Fire / Respawn<kbd>R / Esc</kbd>Bot restart / Menu<kbd>M / N</kbd>Mute / Next track<kbd>F</kbd>Flourish<kbd>Enter</kbd>Duel chat</section>
+<div id=sliders><div id=steps><button value=1 aria-pressed=true>1%</button><button value=5>5%</button><button value=10>10%</button></div><div class=setting>Sensitivity<input id=sense type=range min=2 max=30 value=14></div><div class=setting>Effects<input id=fx type=range min=0 max=100 value=70></div><div class=setting>Music<input id=music type=range min=0 max=100 value=36></div><div class=setting>Resolution<input id=res type=range min=50 max=100 value=80 step=5></div><button id=customize>Crosshair</button></div>
 <section id=sight hidden>
 <canvas id=aimPreview width=600 height=164></canvas>
 <label>Shape<select id=shape><option>Ring</option><option>Dot</option><option>Cross</option><option>Ring + dot</option></select></label>
@@ -182,6 +191,7 @@ nav:has(#find[hidden]) #privateActions,article:has(#privatePanel:not([hidden])) 
 <label>Outline<input id=outline type=checkbox checked></label>
 <button id=resetSight>Reset</button>
 </section>
+<section id=armoury hidden aria-label=Armoury><figure id=showcase><canvas width=640 height=360></canvas><figcaption></figcaption></figure><div id=shelves></div></section>
 <button id=back>Back</button></div></article>
 <aside id=player aria-label="Music player">
 <div id=artist></div><div id=song aria-live=polite></div>
@@ -195,4 +205,4 @@ nav:has(#find[hidden]) #privateActions,article:has(#privatePanel:not([hidden])) 
 </div></aside></main>
 <div id=results><div><div id=outcome></div>
 <svg viewBox="0 0 400 50" fill="none" stroke="currentColor"><path d="M0 25H156L200 9L244 25H400M86 30H170L200 42L230 30H314M200 0V50"/><path fill="currentColor" d="M200 12L208 25L200 38L192 25Z"/></svg>
-<div id=score></div><div id=accuracy></div><div id=collection aria-label="Medals"></div><div id=voteTitle></div><div id=ballot></div><button disabled id=rematch>Play next</button><button id=return>Main menu</button></div></div>
+<div id=score></div><div id=accuracy></div><div id=collection aria-label="Medals"></div><div id=voteTitle></div><div id=ballot></div><button hidden id=rematch>Find match</button><button id=return>Main menu</button></div></div>

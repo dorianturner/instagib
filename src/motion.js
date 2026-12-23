@@ -1,5 +1,5 @@
 import {arenas,width as W,height as H,player,launchSpeed,gravity,boostCooldown} from './arenas'
-import {steer} from './steer'
+import {steer,cadence,hop} from './steer'
 import {Box3,Matrix4,Ray} from 'three'
 import {support,castStone} from './surface'
 import {V,blocks,clamp,arenaId} from './world'
@@ -76,7 +76,7 @@ const va=V(),vb=V(),vc=V(),q=V(),r0=V(),offset=V(),origin=V()
 // Only player bolts against rendered opponents get the wider edge test.
 // Keep the bot's existing capsule test and its effective bolt width intact.
 const botRadius=.048
-export const boltRadius=distance=>.085+.00125*clamp(distance,0,40)
+export const boltRadius=distance=>.1+.0015*clamp(distance,0,40)
 // Contiguous triangles belong to the same small pieces of armour. Bake
 // conservative bounds once, retaining the original face and edge order.
 const groups=new WeakMap(),direct=V(),probe=V(),candidate=V(),bounds=new Box3()
@@ -181,10 +181,11 @@ const r=.25*player,head=1.51*player
 export function motion(a,wish,jump,boost,dt){
  let {p,v}=a,old=p.y,ground=a.ground
  if(ground)a.grace=.088;else a.grace-=dt
- if(jump&&a.grace>0){v.y=12.9;a.grace=-1;a.ground=false;a.jumped=true}
+ cadence(a,dt)
+ if(jump&&a.grace>0){a.hopped=hop(a);v.y=12.9;a.grace=-1;a.ground=false;a.jumped=true}
  if(boost&&a.boost<=0){
  v.copy(boost).multiplyScalar(-launchSpeed)
- a.turn=0;a.impulse=.115
+ a.turn=0;a.impulse=.115;a.flow=false
  a.boost=boostCooldown;a.grace=-1;a.ground=false;a.launched=true
  }
  a.boost-=dt

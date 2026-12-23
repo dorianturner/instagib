@@ -63,6 +63,12 @@ export function crossbow(){
  let p=V(k*(.225+j*.026),.083,-.49+.006*j)
  let stud=box(arms[k>0?1:0].arm,gold,p.x,p.y,p.z,.012,.014,.06);stud.rotation.y=-k*.54
  }
+ const skin=Object.entries({iron,ebony,wood,gold,steel}).map(([key,hex])=>({key,hex,material:finishes.get(mat(hex))})).filter(s=>s.material)
+ let runeTint=0xffce80
+ function finish(item){
+ for(const {key,hex,material} of skin)material.color.setHex(item[key]??hex)
+ runeTint=item.rune??0xffce80
+ }
  const flash=glow(g,0xffae50,0,.126,-.71,.66)
  const rim=new T.DirectionalLight(0x84caff,1.75);rim.position.set(2,2,-4);hand.add(rim)
  for(const {arm} of arms)batch(arm)
@@ -101,7 +107,7 @@ export function crossbow(){
  batch(crest)
  const pin=box(g,gold,0,.106,.374,.105,.052,.046)
  const tipPos=V(),nock=V()
- return {g,bolt,strings,update(cd,kick,bob,side,speed,turn,style,level,age,perfect,low){
+ return {g,bolt,strings,finish,update(cd,kick,bob,side,speed,turn,style,level,age,perfect,low){
  // Dip, release, spin once about the selected axis, then absorb the catch.
  let t=clamp(.54-cd,0,.54),draw=T.MathUtils.smoothstep(t,.075,.445)
  let slide=T.MathUtils.smoothstep(t,.26,.515)
@@ -126,7 +132,7 @@ export function crossbow(){
  mode.value=style===5&&lift>.1?-1:level
  motes.visible=heat.value>.01&&!low
  crest.visible=level>=15
- runeMat.color.setHex(level>=10?0xfff5ca:level>=5?0xff253a:level>=2?0xff6630:0xffce80)
+ runeMat.color.setHex(level>=10?0xfff5ca:level>=5?0xff253a:level>=2?0xff6630:runeTint)
  runeMat.color.multiplyScalar(.05+.25*draw+(cd<=0?.86:0)+lift*.81)
  flash.material.color.setHex(perfect?0xffffff:level>=5?0xff301c:0xffae50)
  flash.material.opacity=kick**3*(perfect?1.55:.84);key.intensity=2.18+kick**3*6
@@ -162,6 +168,12 @@ function sculpt(g,c,path,width,depth=1){
  let geo=new T.BufferGeometry().setIndex(idx)
  geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  geo.computeVertexNormals();return mesh(g,geo,c)
+}
+// Red normally, bright blue and heavier while spawn protection holds.
+const rimColor=new T.Vector3(1,.23,.36),safeColor=new T.Vector3(.12,.5,1)
+export function outline(model,safe){
+ model.rim.tint.value=safe?safeColor:rimColor
+ model.rim.weight.value=safe?1.5:1
 }
 const demonScale=.73*1.25
 export function knight(i){
@@ -241,29 +253,31 @@ export function knight(i){
  m.material=finishes.get(c)
  m.material.fog=false
  }
+ const rim={tint:{value:rimColor},weight:{value:1}}
  for(let part of parts){
  let shell=group(part)
  // All parts were baked into parent coordinates, so share one outline draw per joint.
  let edges=mergeGeometries(part.children.filter(m=>m.isMesh).map(m=>m.geometry))
  let edge=new T.Mesh(edges,new T.ShaderMaterial({
- side:T.BackSide,vertexShader:`void main(){vec4 q=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);q.xy+=n.xy*(.014+.0038*abs(q.z));gl_Position=projectionMatrix*q;}`,
- fragmentShader:'void main(){gl_FragColor=vec4(1.,.23,.36,1.);}'
+ side:T.BackSide,uniforms:rim,vertexShader:`uniform float weight;void main(){vec4 q=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);q.xy+=n.xy*weight*(.014+.0038*abs(q.z));gl_Position=projectionMatrix*q;}`,
+ fragmentShader:'uniform vec3 tint;void main(){gl_FragColor=vec4(tint,1.);}'
  }))
  shell.add(edge)
  }
  let light=glow(g,0xff1532,0,1.55,.05,2.3)
- return {g,legs,body,helmet,horns,weapon,bolt,trim,targets:parts.flatMap(part=>part.children.filter(m=>m.isMesh)),mark,light,shade:shadow(scene,0,0,2.9),i}
+ return {g,rim,legs,body,helmet,horns,weapon,bolt,trim,targets:parts.flatMap(part=>part.children.filter(m=>m.isMesh)),mark,light,shade:shadow(scene,0,0,2.9),i}
 }
 const beams=[],bits=[]
-export function trace(a,b,own,head=false,level=0){
+export function trace(a,b,own,head=false,level=0,tint,parent=scene,pool=beams){
  const linger=clamp((a.distanceTo(b)-20)*.003,0,.11)
  for(let pass=0;pass<2;pass++){
- let m=beams.find(o=>!o.visible)
- if(!m){m=mesh(scene,line,new T.MeshBasicMaterial({transparent:true,depthWrite:false}));beams.push(m)}
- m.visible=true;m.material.color.set(pass?(head?0xff0032:own?level>=10?0xffe38a:0xff9e32:0xf8194d):head?0xffe5eb:0xfff4d4)
- m.life=m.max=linger+(pass?.21:.116)+Math.min(level,10)*.006;m.amp=pass?.36:1;m.material.opacity=m.amp;join(m,a,b,pass?.074:.029)
+ let m=pool.find(o=>!o.visible)
+ if(!m){m=mesh(parent,line,new T.MeshBasicMaterial({transparent:true,depthWrite:false}));pool.push(m)}
+ m.visible=true;m.material.color.set(pass?tint??(head?0xff0032:own?level>=10?0xffe38a:0xff9e32:0xf8194d):head?0xffe5eb:0xfff4d4)
+ m.life=m.max=linger+(pass?.21:.116)+Math.min(level,10)*.006;m.amp=pass?.36:1;m.material.opacity=m.amp;join(m,a,b,pass?.087:.034)
  }
 }
+export function fadeBeams(pool,dt){for(let m of pool)if(m.visible){m.life-=dt;m.visible=m.life>0;m.material.opacity=m.amp*m.life/m.max}}
 const fragment=new T.OctahedronGeometry(.88)
 const chips=new T.InstancedMesh(fragment,new T.MeshBasicMaterial(),100)
 chips.count=0;chips.frustumCulled=false;scene.add(chips)
@@ -297,14 +311,14 @@ export function animate(dt){
  m.scale.setScalar(m.radius*t*(2-t))
  }
  if(blast.visible){life.value+=dt*(blast.userData.distant?.78:1);ghost.visible=ghost.visible&&life.value<.32;flare.material.opacity=1.75*Math.exp(-life.value*11);blast.visible=life.value<1.36}
- for(let m of beams)if(m.visible){m.life-=dt;m.visible=m.life>0;m.material.opacity=m.amp*m.life/m.max}
+ fadeBeams(beams,dt)
  chips.count=0;for(let m of bits)if(m.visible){m.life-=dt;m.visible=m.life>0;m.v.y-=24*dt;m.position.addScaledVector(m.v,dt);m.rotation.x+=dt*7;m.rotation.z+=dt*11;let s=Math.max(.001,m.size*m.life/m.max);m.scale.set(s,s*2.8,s);m.updateMatrix();chips.setMatrixAt(chips.count,m.matrix);chips.setColorAt(chips.count++,m.material.color)}
  chips.visible=chips.count>0
  if(chips.visible){chips.instanceMatrix.needsUpdate=true;chips.instanceColor.needsUpdate=true}
 }
 
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-const blast=group(),life={value:9},drive={value:V()},baseY={value:-1}
+export const blast=group(),life={value:9},drive={value:V()},baseY={value:-1},hue={value:new T.Color(1,1,1)},dye={value:0},fall={value:11}
 let sparksGPU,ghost
 blast.visible=false
 function prepare(body,legs){
@@ -340,21 +354,21 @@ function prepare(body,legs){
  add(geo,p,d.multiplyScalar(3+(j%4===2?14:17)*Math.random()).add(V(0,3,0)),new T.Color([0x98072b,0xff1746,0xffb342,0x400b23][j%4]))
  }
  let m=mesh(blast,mergeGeometries(pieces),new T.ShaderMaterial({
- uniforms:{t:life,drive,baseY},vertexShader:`attribute vec3 pivot,impulse,tint;uniform float t,baseY;uniform vec3 drive;varying vec3 v;
+ uniforms:{t:life,drive,baseY,hue,dye,fall},vertexShader:`attribute vec3 pivot,impulse,tint;uniform float t,baseY,dye,fall;uniform vec3 hue;uniform vec3 drive;varying vec3 v;
  void main(){
  float a=min(t,.9)*(impulse.x+10.);vec3 p=(position-pivot)*(1.-smoothstep(.9,1.34,t));
  p.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xy;
  p.yz=mat2(cos(1.4*a),sin(1.4*a),-sin(1.4*a),cos(1.4*a))*p.yz;
  vec3 force=drive*(.6+.35*sin(impulse.x));
  if(pivot.y>.31)force*=1.34;
- p+=pivot+(impulse+force)*(1.-exp(-1.75*t))*.57;p.y-=11.*t*t;
- if(p.y<baseY){
+ p+=pivot+(impulse+force)*(1.-exp(-1.75*t))*.57;p.y-=fall*t*t;
+ if(p.y<baseY&&fall>0.){
  float vy=impulse.y+drive.y*.6;
- float land=(vy+sqrt(max(0.,vy*vy+44.*(pivot.y-baseY))))/22.;
+ float land=(vy+sqrt(max(0.,vy*vy+4.*fall*(pivot.y-baseY))))/(2.*fall);
  float b=max(0.,t-land);
  p.y=baseY+.03+abs(sin(b*14.))*exp(-b*6.)*.55;
  }
- v=tint+vec3(1.,.23,.03)*exp(-t*8.);
+ v=mix(tint,hue*(.35+.9*length(tint)),dye)+mix(vec3(1.,.23,.03),hue,dye)*exp(-t*8.);
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
  fragmentShader:`varying vec3 v;void main(){gl_FragColor=vec4(v,1.);
  #include <colorspace_fragment>
@@ -367,8 +381,8 @@ function prepare(body,legs){
  }
  let geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('seed',new T.Float32BufferAttribute(seeds,1))
- let sparks=new T.Points(geo,new T.ShaderMaterial({uniforms:{t:life,drive},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
- vertexShader:`uniform float t;uniform vec3 drive;attribute float seed;varying vec4 col;
+ let sparks=new T.Points(geo,new T.ShaderMaterial({uniforms:{t:life,drive,hue,dye},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+ vertexShader:`uniform float t,dye;uniform vec3 drive,hue;attribute float seed;varying vec4 col;
  void main(){
  float u=max(0.,t-.075*seed);
  vec3 p=(position+drive*seed)*(1.-exp(-4.*u))*.25;
@@ -376,14 +390,17 @@ function prepare(body,legs){
  vec4 q=modelViewMatrix*vec4(p,1.);
  gl_Position=projectionMatrix*q;
  float alpha=1.-smoothstep(.09,.39+seed*.96,u);
- col=vec4(mix(vec3(1.,.035,.025),vec3(1.,.76,.26),seed*seed),alpha*.9);
+ col=vec4(mix(mix(vec3(1.,.035,.025),vec3(1.,.76,.26),seed*seed),hue*(.7+.6*seed),dye),alpha*.9);
  gl_PointSize=clamp((30.+seed*84.)/max(1.,-q.z),1.,19.)*alpha;}`,
  fragmentShader:`varying vec4 col;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(col.rgb,col.a*(1.-smoothstep(.05,.5,d)));}`
  }))
  sparksGPU=sparks;sparks.frustumCulled=false;blast.add(sparks)
 }
 const flare=glow(blast,0xff9340,0,0,0,7)
-export function explode(p,yaw,d,floor=0,fast=false,low=false,head=false,distant=false){
+export function explode(p,yaw,d,floor=0,fast=false,low=false,head=false,distant=false,style=null){
+ dye.value=style?.amount??0;fall.value=style?.fall??11
+ if(style?.color)hue.value.setHex(style.color)
+ flare.material.color.setHex(style?.color??0xff9340)
  blast.userData.distant=distant
  baseY.value=floor-p.y
  ghost.visible=!low
@@ -393,3 +410,20 @@ export function explode(p,yaw,d,floor=0,fast=false,low=false,head=false,distant=
  life.value=0;blast.visible=true;blast.position.copy(p);blast.rotation.y=yaw
 }
 
+
+// The replay camera rides behind this bolt. Hidden during play.
+export const replayBolt=(()=>{
+ const g=group(scene),body=group(g)
+ rod(body,wood,V(0,0,.5),V(0,0,-.42),.02)
+ rod(body,0xffc65e,V(0,.013,.5),V(0,.013,-.4),.008,false)
+ const tip=mesh(body,new T.ConeGeometry(.045,.24,10),0xdfe4f2,0,0,-.52,false);tip.rotation.x=-pi/2
+ for(let k=0;k<3;k++){
+ const fletch=box(body,0xd23a2a,sin(k*TAU/3)*.045,cos(k*TAU/3)*.045,.36,.014,.085,.2,false)
+ fletch.rotation.z=-k*TAU/3
+ }
+ const streak=new T.Mesh(new T.ConeGeometry(.055,1.5,12,1,true),new T.MeshBasicMaterial({transparent:true,opacity:.34,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}))
+ streak.rotation.x=pi/2;streak.position.z=.45;g.add(streak)
+ const spark=glow(g,0xffae50,0,0,-.55,.5)
+ g.visible=false
+ return {g,body,paint(color){streak.material.color.set(color);spark.material.color.set(color)}}
+})()

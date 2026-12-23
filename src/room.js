@@ -15,7 +15,7 @@ export function acoustics(context,buffers,bus){
  filter=ac.createBiquadFilter();filter.frequency.value=2900
  send.connect(delay).connect(filter).connect(out)
  filter.connect(feedback).connect(delay)
- send.gain.value=.18
+ send.gain.value=.125
 }
 export function echo(node){node.connect(send)}
 export function hush(){
@@ -71,7 +71,7 @@ export function reflection(){
  right.setFromMatrixColumn(cam.matrixWorld,0)
  const a=wall(cam.position,right),b=wall(cam.position,side.copy(right).negate())
  const r=Math.min(a,b)
- if(r<12)cue('longbow',.15/(1+r*.24),.95,a<b?.64:-.64,.014+r*.0058,out,3300)
+ if(r<12)cue('longbow',.1/(1+r*.24),.95,a<b?.64:-.64,.014+r*.0058,out,3300)
 }
 export function remoteShot(p){
  right.setFromMatrixColumn(cam.matrixWorld,0)
@@ -79,8 +79,8 @@ export function remoteShot(p){
  const gain=(blocked?.24:.48)/(1+r*.022)
  cue('longbow',gain,1,pan,0,out,blocked?980:0)
  if(r>23&&!blocked){
- cue('longbow',gain*.34,.84,-pan*.71,.052+Math.min(r,80)/343,out,2250)
- cue('heavy',gain*.23,.71,pan*.63,.116+Math.min(r,80)/311,out,1250)
+ cue('longbow',gain*.23,.84,-pan*.71,.052+Math.min(r,80)/343,out,2250)
+ cue('heavy',gain*.15,.71,pan*.63,.116+Math.min(r,80)/311,out,1250)
  }
  cue('heavy',gain*.56,1.12,pan,.002,out,blocked?980:0)
 }
@@ -134,7 +134,7 @@ export function listen(t,me,foe){
  silence();room=id;last=t;pass=turn=previous=0
  for(const f of feet){f.distance=0;f.ground=undefined}
  delay.delayTime.value=[.119,.078,.057,.146][id]
- feedback.gain.value=[.53,.42,.26,.55][id]
+ feedback.gain.value=[.4,.32,.2,.42][id]
  filter.frequency.value=[3050,3900,2350,2700][id]
  }
  const dt=Math.min(.1,t-last),phase=t%56,old=last%56

@@ -1,4 +1,4 @@
-import {arenas,original,width,validMap,winner} from '../src/arenas.js'
+import {arenas,original,width,spawnProtection,validMap,winner} from '../src/arenas.js'
 import {seconds,killLimit} from '../src/modes.js'
 import {randomUUID,randomInt} from 'node:crypto'
 import http from 'node:http'
@@ -21,7 +21,7 @@ const both=(r,m)=>{
 }
 const vector=a=>Array.isArray(a)&&a.length===3&&a.every(n=>Number.isFinite(n)&&Math.abs(n)<150)
 function place(c,pos,time){
- c.dead=false;c.safe=time+2000;c.next=time;c.lastStamp=-1;c.lastFire=-Infinity
+ c.dead=false;c.safe=time+spawnProtection*1000;c.next=time;c.lastStamp=-1;c.lastFire=-Infinity
  if(c.hist)for(const h of c.hist)h.t=-Infinity
  else c.hist=Array.from({length:40},()=>({t:-Infinity,p:[0,0,0]}))
  // Keep spawn coordinates immutable when the history wraps.
@@ -57,7 +57,7 @@ function ballot(c,r,m){
  r.ready[c.id]=true
  if(!r.ready.every(Boolean))return
  clearTimeout(r.timer)
- if(process.env.VERCEL&&r.players.some(p=>now()-p.connected>160000))return release(r)
+ if(process.env.VERCEL&&r.players.some(p=>now()-p.connected>160000))return renew(r)
  startRound(r.players,r.map,r.mode)
  }
 }
@@ -132,13 +132,19 @@ function rotate(r){
  both(r,{op:'transfer',key:randomUUID(),at:Date.now(),elapsed:now()-r.start,map:r.map,players})
  for(const p of r.players){p.room=null;p.ws.close(1000)}
 }
+// Start the next match on fresh sockets, keeping the same pair together.
+function renew(r){
+ if(r.players.some(p=>!p.pool))return release(r)
+ both(r,{op:'transfer',next:true,key:randomUUID(),at:Date.now(),map:r.map,mode:r.mode})
+ for(const p of r.players){p.room=null;p.ws.close(1000)}
+}
 function resume(c,id,s){
  if(![0,1].includes(id)||typeof s?.key!=='string'||s.key.length!==36||
  !validMap(s.map)||!Number.isFinite(s.at)||Math.abs(Date.now()-s.at)>10000||
- !(Number.isFinite(s.elapsed)&&s.elapsed>=0&&s.elapsed<600000)||
+ (s.next===true?!['duel','deathmatch'].includes(s.mode):!(Number.isFinite(s.elapsed)&&s.elapsed>=0&&s.elapsed<600000)||
  !Array.isArray(s.players)||s.players.length!==2||!s.players.every(p=>vector(p?.pos)&&
  Number.isInteger(p.kills)&&p.kills>=0&&p.kills<killLimit('deathmatch')&&typeof p.dead==='boolean'&&
- [p.next,p.safe,p.revive].every(Number.isFinite)))return c.ws.close(1008)
+ [p.next,p.safe,p.revive].every(Number.isFinite))))return c.ws.close(1008)
  c.pool=1;c.saints=c.canVote=c.modern=true;c.id=id
  const peer=transfers.get(s.key)
  if(!peer||peer.ws.readyState!==1){
@@ -148,7 +154,9 @@ function resume(c,id,s){
  }
  if(peer.id===id||JSON.stringify(s)!==JSON.stringify(peer.checkpoint))return c.ws.close(1008)
  clearTimeout(peer.timeout);transfers.delete(s.key);peer.checkpoint=null
- startRound(id?[peer,c]:[c,peer],s.map,'deathmatch',s)
+ const pair=id?[peer,c]:[c,peer]
+ if(s.next)startRound(pair,s.map,s.mode)
+ else startRound(pair,s.map,'deathmatch',s)
 }
 function receive(c,data,binary){
  const t=now(),r=c.room
@@ -178,6 +186,13 @@ function receive(c,data,binary){
  if(t<(c.nextChat||0))return
  const text=m.text.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,140)
  if(text){c.nextChat=t+450;both(r,{op:'chat',id:c.id,text})}
+ return
+ }
+ // Cosmetics only. Relay each player's choice once per match.
+ if(r&&m?.op==='look'){
+ if(c.looked!==r&&Array.isArray(m.look)&&m.look.length===2&&m.look.every(n=>Number.isInteger(n)&&n>=0&&n<16)){
+ c.looked=r;send(r.players[1-c.id],{op:'look',look:m.look})
+ }
  return
  }
  if(!r||t<r.start||t>=r.start+r.duration)return

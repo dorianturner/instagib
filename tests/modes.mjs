@@ -18,10 +18,12 @@ globalThis.WebSocket=class extends WebSocket{
  constructor(url){super(url,{origin:'http://'+host});sockets++}
 }
 const delay=globalThis.setTimeout,timers=[]
-let rotations=0
+let rotations=0,shortDuel=false
 globalThis.setTimeout=(fn,ms,...args)=>{
  if(ms>100000)timers.push(ms)
  if(ms>230000&&ms<=235000&&rotations++===0)ms=1550
+ if(shortDuel&&ms===121300)ms=1500
+ if(shortDuel&&ms===3000)ms=100
  return delay(fn,ms,...args)
 }
 const clients=[]
@@ -49,6 +51,11 @@ try{
  await wait(()=>b.n.live&&d.n.live)
  assert.equal(d.events[0].mode,'duel')
  assert.ok(timers.includes(601300)&&timers.includes(121300))
+ // Cosmetic choices reach the rival once. Malformed values are dropped.
+ a.n.send({op:'look',look:[99,0]});a.n.send({op:'look',look:[2,1]});a.n.send({op:'look',look:[3,1]})
+ await wait(()=>c.events.some(e=>e.op==='look'))
+ await sleep(40)
+ assert.deepEqual(c.events.filter(e=>e.op==='look').map(e=>e.look),[[2,1]])
  await wait(()=>a.n.elapsed()>10)
  const [from,point]=arenas[0].starts
  c.n.send({op:'shot',from:point,point:from,hit:0})
@@ -93,6 +100,42 @@ try{
  await wait(()=>guest.events.at(-1).op==='cancelled')
  assert.equal(guest.n.seeking,false)
  }
+ // An aging private room moves to fresh sockets between matches. Hold the
+ // ping timers so the simulated clock jump cannot look like a dead link.
+ const interval=globalThis.setInterval,clock=performance.now.bind(performance)
+ globalThis.setInterval=()=>0
+ const setClock=value=>Object.defineProperty(performance,'now',{value,configurable:true,writable:true})
+ shortDuel=true
+ try{
+ const host=player('duel',{op:'host',mode:'duel',map:1})
+ await wait(()=>host.events[0]?.op==='hosted')
+ const guest=player(null,{op:'enter',code:host.events[0].code})
+ await wait(()=>guest.events[0]?.op==='paired')
+ const pair=[host,guest],saw=(op,n=1)=>wait(()=>pair.every(p=>p.events.filter(e=>e.op===op).length===n))
+ for(const p of pair)p.n.send({op:'enterReady'})
+ await saw('end')
+ pair.forEach(p=>p.n.send({op:'vote',map:2}))
+ await saw('winner')
+ shortDuel=false
+ const before=sockets
+ setClock(()=>clock()+200000)
+ for(const p of pair)p.n.send({op:'ready'})
+ await saw('match',2)
+ assert.equal(sockets,before+2)
+ for(const p of pair){
+ const last=p.events.at(-1)
+ assert.equal(last.map,2);assert.equal(last.mode,'duel');assert.ok(p.n.live)
+ assert.ok(!p.events.some(e=>['departed','cancelled'].includes(e.op)))
+ }
+ assert.notEqual(host.n.id,guest.n.id)
+ assert.equal(waiting.n.live,false)
+ // The new match must outlive the hand-off's own connection timer.
+ await sleep(6300)
+ assert.ok(pair.every(p=>p.n.live))
+ host.n.close()
+ await wait(()=>guest.events.at(-1).op==='cancelled')
+ }finally{globalThis.setInterval=interval;setClock(clock);shortDuel=false}
+ console.log('Private rematch on fresh sockets passed')
  const cancelled=player(null,{op:'host',mode:'duel'})
  await wait(()=>cancelled.events[0]?.op==='hosted')
  cancelled.n.close()

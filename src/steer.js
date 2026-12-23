@@ -1,9 +1,29 @@
 import {runSpeed} from './arenas.js'
+// A momentum hop needs a fresh press close to touchdown. Holding or mashing
+// the key still jumps, but never earns the speed.
+export const hopWindow={early:.07,late:.06},hopGain=2.4,hopLimit=runSpeed*1.2
+export function pressJump(a){a.tap=a.press<.25?9:0;a.press=0}
+export function cadence(a,dt){
+ a.tap=(a.tap??9)+dt;a.press=(a.press??9)+dt
+ if(!a.ground){a.airtime=(a.airtime||0)+dt;return}
+ // Ignore steps and seams that lift the feet for a few frames.
+ if(a.airtime>0){a.contact=a.airtime>.2?0:9;a.airtime=0}
+ else a.contact=(a.contact??9)+dt
+ if(a.contact>hopWindow.late)a.flow=false
+}
+export function hop(a){
+ const speed=Math.hypot(a.v.x,a.v.z)
+ if(!(a.contact<=hopWindow.late&&a.tap<=hopWindow.early)||speed<8)return false
+ // Launch speed above the limit is kept, never increased.
+ const k=Math.max(speed,Math.min(hopLimit,speed+hopGain))/speed
+ a.v.x*=k;a.v.z*=k;a.flow=true;a.tap=9
+ return true
+}
 // Apply a braking budget through zero. A short gap between opposite taps
 // shouldn't turn a reversal into a fresh start at full acceleration.
 export function steer(a,wish,dt){
  const v=a.v,speed=Math.hypot(v.x,v.z),moving=wish.x*wish.x+wish.z*wish.z>.01
- const limit=Math.max(runSpeed,speed-dt*(a.ground?28:6))
+ const limit=Math.max(runSpeed,speed-dt*(a.ground?28:a.flow?2:6))
  const dot=speed>.01?(v.x*wish.x+v.z*wish.z)/speed:0
  const reverse=2*runSpeed/(a.ground?.29:.47)
  if(moving&&speed>.65&&dot<-.62){

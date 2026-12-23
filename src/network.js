@@ -128,7 +128,7 @@ export function network(onEvent){
  return
  }
  if(Number.isFinite(m.until))m.until-=offset
- if(m.op==='transfer'&&net.live&&!transfer){
+ if(m.op==='transfer'&&(m.next?net.ballot:net.live)&&!transfer){
  connect(preferred,mode,{state:m,pending:[],until:time+8000},room)
  return
  }
@@ -142,6 +142,7 @@ export function network(onEvent){
  if(m.op==='invalid'||m.op==='cancelled'){close();onEvent(m);return}
  if(m.op==='queue'){net.status='Searching';return}
  if(m.op==='match'){
+ clearTimeout(timer);transfer=null
  net.seeking=false;net.ballot=false;net.live=true;net.status=m.mode==='deathmatch'?'Deathmatch':'Duel';net.id=m.id;net.start=m.start;epoch=m.start-offset;next=0;resetBuffer()
  }
  if(m.op==='spawn'&&m.id!==net.id)resetBuffer()

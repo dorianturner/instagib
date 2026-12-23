@@ -15,11 +15,10 @@ async function main(){
   const results=[]
   for(let map=0;map<4;map++){
    if(map){
-    await page.evaluate(()=>inspectGame.advance(123))
+    await page.evaluate(()=>inspectGame.advance(127))
     await page.locator('#ballot button:visible').first().waitFor()
     assert.equal(await page.locator('#ballot button:visible').count(),3)
     await page.locator('#ballot button').nth(map).click()
-    await page.click('#rematch')
    }
    await page.waitForFunction(id=>inspectGame.state().running&&inspectGame.state().map===id,map)
    const metrics=await page.evaluate(async()=>{

@@ -30,13 +30,19 @@
 
 ### Movement and style
 
-A full-speed run covers 16.275 units per second. A straight upward rocket jump reaches about 21 units. Boost recharges in 0.72 seconds. Air steering responds immediately. Full reversals take about 0.47 seconds in the air and 0.29 seconds on the ground. Steer across your momentum to bend a jump, or release movement to brake. A rocket jump gives you partial steering for the first 115 ms.
+A full-speed run covers 16.275 units per second. A straight upward rocket jump reaches about 20 units. Boost recharges in 0.72 seconds. Air steering responds immediately. Full reversals take about 0.47 seconds in the air and 0.29 seconds on the ground. Steer across your momentum to bend a jump, or release movement to brake. A rocket jump gives you partial steering for the first 115 ms.
 
 Every confirmed kill triggers a crossbow toss during reload. Press **F** to cycle through four full 360° spins. A shot cancels the animation. Medals arrive one at a time below the clock and scroll left. Each has its own sound cue. An airborne headshot against a flying opponent earns Headshot, Dogfight and Midair. The results screen shows your collection and counts for that match. **Kingslayer** breaks a streak of five or more.
 
 The main and Escape menus share a player with playback controls, shuffle history, seeking, volume and mute. Music continues through menus and rematches. If autoplay is blocked, click or press a key to start it.
 
 Streak effects, medals and flourishes are cosmetic. They change neither fire rate nor damage. The client reduces particles and secondary debris under sustained frame pressure.
+
+**Momentum hop:** tap Space within 70 ms before or 60 ms after landing to gain up to 2.4 units per second. Chained hops top out at 20% above running speed. Holding or mashing Space still jumps but earns nothing.
+
+**Final kill:** each match ends with its last kill replayed in slow motion from behind the bolt. Click, or press Space or Enter, to skip to the vote.
+
+**Armoury:** choose a bolt trail, crossbow finish and kill effect. Everything is available from the start and your choice is saved in your browser. Hover or focus an option to see it in a looping preview. Your rival sees your trail, and sees your kill effect in the final replay. Cosmetics never change aim, movement or visibility.
 
 ### Arenas
 
@@ -45,7 +51,7 @@ Streak effects, medals and flourishes are cosmetic. They change neither fire rat
 | ![The nave](docs/cathedral.jpg) | ![Bronze bell and galleries](docs/bellfoundry.jpg) | ![Moonlit court](docs/mourning.jpg) | ![The twin chapels](docs/saints.jpg) |
 | Launch above the nave for long shots. | Circle the bell or cut under a crescent gallery. | Take the centre arch or flank through either side passage. | Run up the sword, dive through the crown or cross the broken font. |
 
-Vote between the three other arenas on the results screen. The most votes win. A split picks randomly between the tied maps. Online voting lasts up to 16 seconds. Once both players vote, the remaining time drops to three seconds or less. You can change your vote until the countdown ends. With no votes, all three alternatives are eligible. Both players choose **Play next** to continue together. In practice your choice decides immediately.
+Vote between the three other arenas on the results screen. The most votes win. A split picks randomly between the tied maps. Online voting lasts up to 16 seconds. Once both players vote, the remaining time drops to three seconds or less. You can change your vote until the countdown ends. With no votes, all three alternatives are eligible. The next match then starts automatically for both players. If the browser refuses to recapture the mouse, click **Resume**. In practice your choice starts the next match immediately.
 
 **Find match** offers Duel, Deathmatch or Any mode. Searching starts a warm-up against adaptive Maw on a uniformly random arena. The first duel uses one of the two warm-up maps, chosen at random if they differ. Bot practice keeps its own map selection. When a human joins, the score resets and a fresh match begins. The queue pairs the oldest compatible players. Two Any mode players get a random mode. Rematches keep the same rules.
 
@@ -82,7 +88,7 @@ Desktop browser with WebGL 2, mouse and keyboard.
 | Mute / next track | **M** / **N** | Restart practice | **R** |
 | Menu | **Esc** | | |
 
-Spawn protection lasts **two seconds** and ends when you shoot. Opening the menu during a human duel leaves the clock running.
+Spawn protection lasts **one second** and ends when you shoot. A protected opponent has a blue outline. Opening the menu during a human duel leaves the clock running.
 
 **Settings → Crosshair** changes the shape, colour, size, width and outline. The preview and the in-game sight share the same renderer. Your browser remembers your crosshair and practice opponent.
 

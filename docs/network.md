@@ -13,3 +13,7 @@ Run npm run build and npm test to exercise the relay, pose history, shield, shot
 ### Arena scale compatibility
 
 Version 5 clients use expanded arena coordinates. The relay pairs them in a separate queue so clients with older geometry never duel across different collision maps. Update both the relay and the client together. Pose packet size is unchanged.
+
+### Long-running rooms
+
+Vercel closes a connection after 300 seconds. When both players are ready for the next match and either connection is older than 160 seconds, the relay sends both a one-time key and closes the sockets. Each client reconnects with the key and the relay starts the voted arena with the same pair, mode and player order. Private rooms and public rematches use the same path. If the rival does not return within eight seconds, the room closes.

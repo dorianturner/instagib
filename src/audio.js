@@ -44,7 +44,7 @@ function playMusic(){
  if(pausedByUser||index<0||!track.paused)return
  track.play().catch(e=>{if(e.name!=='AbortError'&&e.name!=='NotAllowedError')console.warn(e)})
 }
-track.volume=get('music').value*.006
+track.volume=get('music').value*.008
 if(window.musicURLs.you)nextSong()
 else {get('player').hidden=true;get('music').parentElement.hidden=true}
 track.onended=nextSong
@@ -54,7 +54,7 @@ get('previousTrack').onclick=()=>{
  else track.currentTime=0
 }
 let awardBus
-function levels(){track.volume=muted?0:get('music').value*.006;if(out)for(const bus of [out,killBus,deathBus,awardBus])bus.gain.value=get('fx').value*.014}
+function levels(){track.volume=muted?0:get('music').value*.008;if(out)for(const bus of [out,killBus,deathBus,awardBus])bus.gain.value=get('fx').value*.014}
 get('fx').oninput=levels
 export function toggle(){
  if(+music.value===0){music.value=36;music.dispatchEvent(new Event('input'));return}
@@ -154,9 +154,10 @@ export function stop(finish=false){silence();clearTimeout(timer);if(finish)timer
 const clips={
  revive:[['revive',.82,1]],
  // Lead with string snap, then the mechanism, low impact and a short room reflection.
- shot:[['longbow',1.05,1],['heavy',.58,1.12,.002],['impactPunch_heavy',.44,.76],['longbow',.16,.87,.074]],
+ shot:[['longbow',1.05,1],['heavy',.58,1.12,.002],['impactPunch_heavy',.44,.76],['longbow',.1,.87,.074]],
  flyby:[['flyby',.76,1]],
  hit:[['normal',1,1]],head:[['head',1.5,1],['impactPunch_heavy',1.14,.72],['impactGlass_medium',.65,1.36,.04]],
+ hop:[['dash',.42,1.55],['metal_click',.5,1.5]],
  jump:[['footstep_concrete',.34,1.12]],land:[['impactSoft_heavy',.55,1.1]],boost:[['dash',1.27,.9],['cloth_2',.62,1.14]],death:[['death',1,1]]
 }
 export function sound(id,pan=0,strength=1){

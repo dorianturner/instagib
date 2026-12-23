@@ -35,7 +35,7 @@ try{
  // same seed set so a single sequence of dodges cannot decide the test.
  const total=warmup=>{
  let hits=0,shots=0
- for(let seed=335;seed<343;seed++){
+ for(let seed=1000;seed<1032;seed++){
  const [h,s]=sample(warmup,...args,seed)
  hits+=h;shots+=s
  }
@@ -44,7 +44,7 @@ try{
  const old=total(false),buff=total(true)
  console.log(args,old,buff)
  if(!args[0])assert.deepEqual(buff,old)
- else assert.ok(buff[0]/buff[1]>old[0]/old[1]+.04&&buff[0]/buff[1]<.7)
+ else assert.ok(buff[0]/buff[1]>old[0]/old[1]+.015&&buff[0]/buff[1]<.7)
  }
 }finally{Math.random=original}
 

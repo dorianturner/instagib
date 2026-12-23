@@ -1,5 +1,5 @@
 // Shared by the renderer, spawn selection and the duel relay.
-export const width=1.4,height=1.6,player=.85,gravity=34,boostCooldown=.72,launchSpeed=38,runSpeed=16.275
+export const width=1.4,height=1.6,player=.85,gravity=36,boostCooldown=.72,launchSpeed=38,runSpeed=16.275,spawnProtection=1
 export const original=[
  {name:'Cathedral',starts:[[0,0,22],[0,0,-22]],spawns:[[18,5.6,0],[-18,5.6,0],[10,12.15,-4],[-10,12.15,4],[28,3.4,15],[-28,3.4,-15],[19,6.5,-26],[-19,6.5,26]]},
  {name:'The Bellfoundry',starts:[[-24,0,0],[24,0,0]],spawns:[[0,8,24],[0,8,-24],[16,5,17],[-16,5,-17],[16,5,-17],[-16,5,17],[0,0,-14],[0,0,14]],
